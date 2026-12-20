@@ -1,0 +1,31 @@
+TOTALWARCRAFT 0.7.14 - RELEASE UPLOAD RECEIPT
+December 19, 2026, 10:11 PM Eastern
+
+CurseForge accepted Release file 10459470 for project 1819796, WoW Forever
+1.60.1. The author dashboard showed Under Review at submission. The public
+project still showed 0.7.13. Publication is automatic after approval.
+https://www.curseforge.com/wow/addons/total-warcraft/files/10459470
+
+Git tag v0.7.14 points to 2884d099f258efe448be4133206613708d9187d5.
+https://github.com/KDotIV/TotalWarcraft/tree/v0.7.14
+Main checks and publication succeeded.
+https://github.com/KDotIV/TotalWarcraft/actions/runs/50574223605
+https://github.com/KDotIV/TotalWarcraft/actions/runs/50574223627
+The publish job returned the file ID and checksum. The workflow included
+only the 0.7.14 changelog section and used the production manifest.
+
+All 25 offline suites passed locally and in Linux CI. Both packages passed
+the four instance pause cases and the outdoor raid report checks. Production
+also passed 18 combat timing scenarios and 43,200 synthetic report events.
+Eight watchers received positions without simulated throttles. No private
+captures, remote commands, simulator or development tools are in the release.
+Live client behavior and CurseForge app indexing remain unverified.
+
+Checksum returned by the upload job for TotalWarcraft-0.7.14-release.zip
+7dddfc5f02085a3d3e9bd4fe87f6cba52552749e15be75e35c36dada73fbc902
+Local Windows archive SHA256
+9ae3ea1813a59afb194a914aee0bbacee47bf6dac08496eb419a24d4e8c33f7c
+All 33 entries match. Rebuilding the same ZIP with Linux create_system
+metadata reproduced the uploaded checksum. That verified copy is saved as
+releases/TotalWarcraft-0.7.14-uploaded-release.zip alongside the local
+curseforge-receipt-0.7.14.json. The existing WoW dev install was left intact.

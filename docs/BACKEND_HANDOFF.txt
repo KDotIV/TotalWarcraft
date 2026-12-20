@@ -1,5 +1,15 @@
 TOTALWARCRAFT - BACKEND AND ADDON HANDOFF
-CURRENT 0.7.13 RELEASE, November 27: native minimap markers show accepted report
+CURRENT 0.7.14 RELEASE, December 19, 2026
+CurseForge accepted file 10459470. The author dashboard showed Under Review
+at submission. Automatic publication is enabled. Check approval before
+troubleshooting public distribution. Do not upload a second copy.
+World activity pauses inside dungeons, raid instances, arenas and battlegrounds.
+Outdoor raids retain PvP reporting. Runtime.lua handles zone transitions and
+protected UI changes. Outbound.lua controls pacing and warband queue validity.
+All 25 offline suites passed locally and in CI. Live client checks remain.
+See CURSEFORGE_SUBMISSION_0.7.14.txt for verification and the release links.
+
+PREVIOUS 0.7.13 RELEASE, November 27: native minimap markers show accepted report
 locations with zoom/rotation, visible-area clipping, overlapping-icon grouping,
 expiry and combat-deferred details. Cached coordinates and pooled frames use
 one bounded positioning controller; no extra library or network traffic.

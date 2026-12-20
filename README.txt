@@ -72,6 +72,11 @@ loss, sender/nonce validation, bounded hostile traffic and expiration. Cross-fac
 addon delivery still needs live verification; no reply means unknown, never an
 inferred absence of a warband. See docs/ENEMY_SCOUTING_0.7.1.txt.
 Public packages use the production build flavor and CurseForge Release stage.
+CurseForge accepted 0.7.14 as Release file 10459470 for WoW Forever 1.60.1.
+The author dashboard showed Under Review at submission. All 25 offline suites
+passed locally and in GitHub Actions. See docs/CURSEFORGE_SUBMISSION_0.7.14.txt.
+https://www.curseforge.com/wow/addons/total-warcraft/files/10459470
+
 CurseForge accepted 0.7.13 as Release file 9862628 after all 21 suites passed
 locally and in GitHub CI. All 31 uploaded files match the tested local build.
 It adds native minimap report pins. Public approval/client indexing and live
