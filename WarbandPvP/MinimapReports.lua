@@ -29,7 +29,14 @@ local function hide()
     for _,pin in ipairs(M.pins) do if pin.record then release(pin) end end
     M.count=0; M.dirty=true
 end
-local function pause(reason) stop(); hide(); status(reason) end
+local function protectedHost()
+    return A.Runtime.Protected(M.host or Minimap)
+end
+local function pause(reason)
+    stop()
+    if not protectedHost() then hide() end
+    status(reason)
+end
 local function tooltip(pin)
     local r=pin.record
     if not r or not A.records[r.id] or r.expiresAt<=GetServerTime() then return end
@@ -164,13 +171,14 @@ local function draw(id,north,west,mapID,radius,width,height,facing,shape,level)
     M.count=count
 end
 tick=function()
+    if not A.Runtime.Outdoors() then pause("outside world map"); return end
+    if protectedHost() then stop(); status("waiting for combat to end"); return end
     if not A.db or not A.db.minimapReports or M.stopping then pause("off"); return end
     if M.loading then pause("changing world"); return end
     if not supported() then pause("API unavailable"); return end
     if read(M.host.IsVisible,M.host)~=true then pause("hidden"); return end
     if #M.entries==0 then pause("no reports"); return end
     if M.expires and GetServerTime()>=M.expires then A.RefreshMinimapReports(); return end
-    if read(IsInInstance)~=false then pause("outside world map"); return end
     local id,north,west,mapID=position()
     if not id then hide(); status("position unavailable"); schedule(SLOW); return end
     if M.mapID~=mapID then M.outdoor=outdoorMap(mapID) end
@@ -212,8 +220,9 @@ local function attach()
 end
 function A.RefreshMinimapReports(invalidate)
     if not M.events or not A.db then return end
-    attach()
     if invalidate then M.cache={} end
+    if protectedHost() then stop(); status("waiting for combat to end"); return end
+    attach()
     if not A.db.minimapReports or M.stopping then pause("off"); return end
     if M.loading then pause("changing world"); return end
     if not supported() then pause("API unavailable"); return end

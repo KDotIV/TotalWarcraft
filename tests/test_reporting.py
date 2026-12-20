@@ -16,7 +16,7 @@ function UnitDistanceSquared(u)
  if u=='focus' then return 10001,true end
  return 0,false
 end
-A={db={ruleset='pvp'}}
+A={db={ruleset='pvp'},Runtime={Paused=function() return false end}}
 ''')
 for name in ['Model.lua','ReportTransport.lua','Report.lua']:
     lua.execute('assert(loadstring(...))("WarbandPvP",A)', (root/name).read_text())

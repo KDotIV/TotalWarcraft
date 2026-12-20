@@ -47,6 +47,7 @@ Enum={GameRule={HardcoreRuleset=1,RPRuleset=2,PvPRuleset=3},
 C_GameRules={IsGameRuleActive=function(rule) return rule==3 end}
 SlashCmdList={}; UISpecialFrames={}
 local methods={}
+function methods:IsProtected() return false end
 function methods:RegisterEvent(e) self.events[e]=true end
 function methods:UnregisterAllEvents() self.events={} end
 function methods:SetScript(e,f) self.scripts[e]=f end

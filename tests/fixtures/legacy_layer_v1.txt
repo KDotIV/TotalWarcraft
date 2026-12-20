@@ -1,0 +1,13 @@
+SIMULATION ONLY | Redacted example derived from the November 20 zone transition
+CTA diagnostics v1 | addon=0.6.1-alpha | dropped=0
+1700000000 t=100.000 run=legacy-1700000000 START addon=0.6.1-alpha build=1.60.1 buildNumber=70959 player=Example
+1700000000 t=100.000 run=legacy-1700000000 REGISTER SHARD_TRANSFER=ok
+1700000000 t=100.000 run=legacy-1700000000 SNAPSHOT label=start location=1452:0.1,0.1 scope=rppvp/1 combatLock=false eviction=0 test=false presence=true reports=0 peers=0
+1700000000 t=100.000 run=legacy-1700000000 UNIT unit=player guid=Player-Example fullName=Example realm=Tester unitName=Example/Tester exists=true connected=true player=true leader=false map=1452 partyShard=true phase=nil visible=true distanceSq=0 checked=true pvpFlag=true combat=false hostile=false targetMatches=false peerAge=none
+1700000005 t=104.533 run=legacy-1700000000 EVENT ZONE_CHANGED_NEW_AREA arg=nil eviction=0
+1700000005 t=104.533 run=legacy-1700000000 SNAPSHOT label=ZONE_CHANGED_NEW_AREA location=1447:0.2,0.2 scope=rppvp/1 combatLock=false eviction=0 test=false presence=true reports=0 peers=0
+1700000005 t=104.533 run=legacy-1700000000 UNIT unit=player guid=Player-Example fullName=Example realm=Tester unitName=Example/Tester exists=true connected=true player=true leader=false map=1447 partyShard=true phase=nil visible=true distanceSq=0 checked=true pvpFlag=true combat=false hostile=false targetMatches=false peerAge=none
+1700000010 t=110.010 run=legacy-1700000000 EVENT SHARD_TRANSFER arg=nil eviction=0
+1700000010 t=110.010 run=legacy-1700000000 SNAPSHOT label=SHARD_TRANSFER location=1447:0.3,0.3 scope=rppvp/1 combatLock=false eviction=0 test=false presence=true reports=0 peers=0
+1700000010 t=110.010 run=legacy-1700000000 UNIT unit=player guid=Player-Example fullName=Example realm=Tester unitName=Example/Tester exists=true connected=true player=true leader=false map=1447 partyShard=true phase=nil visible=true distanceSq=0 checked=true pvpFlag=true combat=false hostile=false targetMatches=false peerAge=none
+1700000010 t=110.010 run=legacy-1700000000 STOP user

@@ -7,16 +7,20 @@ function A.RaiseWindow(f) f:SetFrameLevel(80) end
 function A.CloseWindows()
     A.pendingDetails=nil
     transition=true
-    for _,f in ipairs(windows) do f:Hide() end
+    for _,f in ipairs(windows) do A.Runtime.Hide(f) end
     active=nil; history={}; transition=false
 end
 function A.BackWindow()
     while #history>0 do
         local previous=table.remove(history)
         if not previous.ctaValid or previous.ctaValid() then
+            if not A.Runtime.CanShow(previous) then
+                history[#history+1]=previous
+                return
+            end
             transition=true
-            if active then active:Hide() end
-            active=previous; previous:Show(); transition=false
+            if active then A.Runtime.Hide(active) end
+            active=previous; A.Runtime.Show(previous); transition=false
             navigation(previous); return
         end
     end
@@ -25,7 +29,7 @@ function A.BackWindow()
 end
 function A.InvalidateWindow(f)
     for i=#history,1,-1 do if history[i]==f then table.remove(history,i) end end
-    if active==f then A.BackWindow() else f:Hide() end
+    if active==f then A.BackWindow() else A.Runtime.Hide(f) end
 end
 function A.RegisterWindow(f)
     if f.ctaWindow then return end
@@ -55,10 +59,10 @@ function A.RegisterWindow(f)
                 else history[#history+1]=active; if #history>12 then table.remove(history,1) end end
             elseif active~=f then history={} end
             transition=true
-            for _,other in ipairs(windows) do if other~=f then other:Hide() end end
+            for _,other in ipairs(windows) do if other~=f then A.Runtime.Hide(other) end end
             transition=false; active=f
         end
-        if A.toast then A.toast:Hide() end
+        if A.toast then A.Runtime.DismissToast() end
         local scale=math.min(1,(UIParent:GetWidth()-16)/f:GetWidth(),(UIParent:GetHeight()-16)/f:GetHeight())
         f:SetScale(math.max(.35,scale)); navigation(f)
     end)

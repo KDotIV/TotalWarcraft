@@ -76,7 +76,12 @@ function A.TraceIssue(kind,message,stack)
         local context=A.LogContext()
         if lastAction and now-lastAction.time<=10 then context=context.." recentAction="..lastAction.label end
         local text=clean(message,500).." | "..context
-        if stack then text=text.." | stack="..clean(stack,900) end
+        if not (issecretvalue and issecretvalue(stack)) and stack then text=text.." | stack="..clean(stack,900) end
+        --@dev
+        if A.DiagnosticTrace and (kind=="ADDON_ACTION_BLOCKED" or kind=="ADDON_ACTION_FORBIDDEN") then
+            A.DiagnosticTrace("BLOCKED",kind.." "..text)
+        end
+        --@enddev
         local entry=row(kind,text,1600)
         if issueCount==64 then issues[issueHead]=entry; issueHead=issueHead%64+1; issueDropped=issueDropped+1
         else issues[(issueHead+issueCount-1)%64+1]=entry; issueCount=issueCount+1 end
@@ -139,6 +144,7 @@ function A.SessionLogText()
         environment.." | Lua error observer="..(errorHook and "attached" or "unavailable; owned UI errors still captured"),
         "Loaded addons (up to 256): "..table.concat(addons,", ")}
     local combined={}
+    if A.Runtime then rows[#rows+1]="PERF "..A.Runtime.Stats(false) end
     for i=0,count-1 do combined[#combined+1]=entries[(head+i-1)%LIMIT+1] end
     for i=0,issueCount-1 do combined[#combined+1]=issues[(issueHead+i-1)%64+1] end
     table.sort(combined,function(a,b) return a.order<b.order end)
@@ -154,11 +160,11 @@ function A.ShowExport()
         scroll:SetPoint("TOPLEFT",28,-208); scroll:SetPoint("BOTTOMRIGHT",-46,58)
         local edit=CreateFrame("EditBox",nil,scroll)
         edit:SetMultiLine(true); edit:SetFontObject(ChatFontNormal); edit:SetWidth(596); edit:SetAutoFocus(false)
-        edit:SetScript("OnEscapePressed",function() f:Hide() end)
+        edit:SetScript("OnEscapePressed",function() A.Runtime.Hide(f) end)
         scroll:SetScrollChild(edit); f.edit=edit; A.exportPanel=f
     end
     local f=A.exportPanel
-    f.edit:SetText(A.SessionLogText()); f:Show(); f.edit:SetFocus(); f.edit:HighlightText()
+    f.edit:SetText(A.SessionLogText()); if not A.Runtime.Show(f) then return end; f.edit:SetFocus(); f.edit:HighlightText()
 end
 function A.InitSessionLog()
     began=GetTime(); refill=began; issueRefill=began
@@ -182,12 +188,13 @@ function A.InitSessionLog()
         if event=="ADDON_LOADED" then addonInfo(unit); observeErrors(); return end
         if event=="PLAYER_LOGIN" then sessionInfo() end
         if event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN" then
+            A.Runtime.blocked=A.Runtime.blocked+1
             A.TraceIssue(event,"namedAddon="..clean(unit,100).." function="..clean(detail,160)); return
         end
         if event=="LUA_WARNING" then A.TraceIssue(event,unit); return end
         -- Filter only our journal, before its throttle/budget; native feedback stays intact.
         if event=="UI_ERROR_MESSAGE" and routineError(unit,detail) then uiErrorsFiltered=uiErrorsFiltered+1; return end
-        if event=="UNIT_PHASE" and unit~="player" then return end
+        if event=="UNIT_PHASE" and ((issecretvalue and issecretvalue(unit)) or unit~="player") then return end
         if (event=="UI_ERROR_MESSAGE" or event=="PLAYER_TARGET_CHANGED" or event=="UNIT_PHASE")
             and times[event] and GetTime()-times[event]<1 then return end
         times[event]=GetTime()

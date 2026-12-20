@@ -1,3 +1,21 @@
+TotalWarcraft 0.7.14
+December 19, 2026 - Release - WoW Forever 1.60.1
+
+- Pause reports, alerts, map pins, scouting, location sharing, warband
+  updates, recruitment and invitations in dungeons, raid instances,
+  arenas and battlegrounds. Joining a queue or an outdoor raid keeps
+  reporting active.
+- Resume with fresh reports when you return outdoors. Discard pending
+  invitations and unfinished combat checks on entry. Expired warband
+  memberships require a new join. Your WoW party or raid stays intact.
+- Defer protected window changes during combat. Clicking a report opens
+  details after combat only if the report is still current.
+- Pace warband updates, prioritize joins and confirmations, and drop
+  outdated requests when the group or listing changes. Avoid redundant
+  whispers to known guild and party recipients.
+- Leave a replacement Group Finder listing under its owner's control.
+  Use /tw export to check pauses, queue activity and blocked actions.
+
 TotalWarcraft 0.7.13
 November 27, 2026 - Release - WoW Forever 1.60.1
 

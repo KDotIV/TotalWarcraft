@@ -1,4 +1,4 @@
-TOTALWARCRAFT - 0.7.13
+TOTALWARCRAFT - 0.7.14
 World of Warcraft: Forever 1.60.1 (Interface 16001)
 
 Formerly Warband-PvP. /tw is primary; /totalwarcraft and /wb also work.
@@ -10,6 +10,11 @@ against enemy attacks in WoW Forever.
 
 Open /tw for the command board, Create Warband and the paginated Help guide.
 Manual reporting is available through a keybind or /tw report.
+World activity pauses in dungeons, raid instances, battlegrounds and arenas.
+You can still use /tw export. When you return outdoors, incoming reports
+resume and new fights can trigger reports. Pending invitations are cleared.
+Rejoin a warband if membership expired. Outdoor raids can send and receive
+PvP reports. Warbands continue to use normal parties.
 One TotalWarcraft dialog is visible at a time. Back restores the previous view. Drag the
 header to move a window. Show on map closes TotalWarcraft dialogs and opens the world map.
 

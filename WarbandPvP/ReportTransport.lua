@@ -106,6 +106,7 @@ function A.DecodeReport(packet, sender)
 end
 
 function A.ReportSend(r)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
     if not A.RefreshScope() then return false, "Ruleset/region unavailable; network reporting disabled." end
     if not A.reportReady then return false, "Report messaging is unavailable; use /tw status." end
     local route="CHANNEL"
@@ -134,8 +135,7 @@ function A.ReportSend(r)
     if route=="CHANNEL" then accepted=A.SendReportChannel(PREFIX,packet) end
 --@dev
     if route=="GUILD" then
-        local ok,result=pcall(C_ChatInfo.SendAddonMessage,PREFIX,packet,"GUILD")
-        accepted=ok and not secret(result) and (result==true or result==(Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0))
+        accepted=A.Outbound.Send(PREFIX,packet,"GUILD")
     end
 --@enddev
     if not accepted then
@@ -154,8 +154,12 @@ function A.ReportSend(r)
 end
 
 function A.OnReportMessage(prefix, packet, route, sender, _, zoneID, localID, channelName)
-    if secret(prefix) or secret(packet) or secret(route) or secret(sender) then return end
-    if prefix ~= PREFIX or not A.db then return end
+    if secret(prefix) or prefix~=PREFIX or A.Runtime.Paused() then return end
+--@dev
+    A.LayerRx(prefix,packet,route,sender,localID,channelName)
+--@enddev
+    if secret(packet) or secret(route) or secret(sender) then return end
+    if not A.db then return end
     if route=="CHANNEL" then
         if not A.IsReportChannel(localID,channelName) then return end
     elseif route~="GUILD" or not IsInGuild() then return end

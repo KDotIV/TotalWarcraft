@@ -5,6 +5,7 @@ WORLD = '''
 PARTY={}; nativeLeader=PLAYER; RAID=false; INSTANCE=false; MAP=1; X=.25; Y=.75
 function memberName(u)
  if u=='player' then return PLAYER end
+ if RAID then return PARTY[tonumber(u:match('^raid(%d+)$'))] end
  local i=tonumber(u:match('^party(%d+)$')); if not i then return end
  local k=0; for _,n in ipairs(PARTY) do if n~=PLAYER then k=k+1; if k==i then return n end end end
 end
@@ -15,6 +16,8 @@ function UnitName(u)
  return n:match('^(%S+) (.+)$')
 end
 function UnitFullName(u) return memberName(u),'TestRealm' end
+function GetNumGuildMembers() return inGuild and GUILD_ROSTER and #GUILD_ROSTER or 0 end
+function GetGuildRosterInfo(i) return GUILD_ROSTER[i] end
 function UnitGUID(u) local n=memberName(u); return n and ('Player-'..n) end
 function UnitExists(u) return memberName(u)~=nil end
 function UnitIsPlayer(u) return memberName(u)~=nil end
@@ -46,6 +49,10 @@ class Network:
         lua.globals().NOW = self.base + int(self.clock - 100)
         lua.globals().GUILD = guild
         self.clients[name] = lua
+        roster = [n for n, c in self.clients.items() if c.globals().GUILD == guild]
+        for n in roster:
+            peer = self.clients[n]
+            peer.globals().GUILD_ROSTER = peer.table_from(roster)
         self.sent[name] = 0
         return lua
 
@@ -70,31 +77,35 @@ class Network:
                         lua.globals().A.ScoutTick()
             self.deliver()
 
-    def deliver(self):
+    def outgoing(self):
         for name, lua in self.clients.items():
             g = lua.globals()
             while self.sent[name] < g.sends:
                 self.sent[name] += 1
                 i = self.sent[name]
-                if g.sentPrefixes[i] not in ('WBP_WB1', 'WBP_WBT1', 'WBP_CTL1', 'WBP_REPORT1', 'WBP_SCOUT1'):
-                    continue
-                packet, route, target = g.packets[i], g.sentRoutes[i], g.sentTargets[i]
-                assert len(packet.encode()) <= 255
-                for other, peer in self.clients.items():
-                    pg = peer.globals()
-                    allowed = ((route == 'GUILD' and g.GUILD == pg.GUILD)
-                               or (route == 'CHANNEL' and pg.A.ReportChannelID() and g.A.ReportChannelID())
-                               or (route == 'WHISPER' and other == target)
-                               or (route == 'PARTY' and other in list(g.PARTY.values())))
-                    if allowed:
-                        if g.sentPrefixes[i] == 'WBP_CTL1':
-                            pg.A.OnControlMessage('WBP_CTL1', packet, route, name)
-                        elif g.sentPrefixes[i] == 'WBP_REPORT1':
-                            pg.A.OnReportMessage('WBP_REPORT1', packet, route, name, '', 0, pg.A.ReportChannelID() or 0, 'TotalWarcraftReportComms')
-                        elif g.sentPrefixes[i] == 'WBP_SCOUT1':
-                            pg.A.OnScoutMessage('WBP_SCOUT1', packet, route, name, '', 0, pg.A.ReportChannelID() or 0, 'TotalWarcraftReportComms')
-                        else:
-                            pg.A.OnWarbandMessage(g.sentPrefixes[i], packet, route, name)
+                assert len(g.packets[i].encode()) <= 255
+                yield name, g.sentPrefixes[i], g.packets[i], g.sentRoutes[i], g.sentTargets[i]
+
+    def deliver(self):
+        for name, prefix, packet, route, target in self.outgoing():
+            if prefix not in ('WBP_WB1', 'WBP_WBT1', 'WBP_CTL1', 'WBP_REPORT1', 'WBP_SCOUT1'):
+                continue
+            g = self.clients[name].globals()
+            for other, peer in self.clients.items():
+                pg = peer.globals()
+                allowed = ((route == 'GUILD' and g.GUILD == pg.GUILD)
+                           or (route == 'CHANNEL' and pg.A.ReportChannelID() and g.A.ReportChannelID())
+                           or (route == 'WHISPER' and other == target)
+                           or (route == 'PARTY' and other in list(g.PARTY.values())))
+                if allowed:
+                    if prefix == 'WBP_CTL1':
+                        pg.A.OnControlMessage(prefix, packet, route, name)
+                    elif prefix == 'WBP_REPORT1':
+                        pg.A.OnReportMessage(prefix, packet, route, name, '', 0, pg.A.ReportChannelID() or 0, 'TotalWarcraftReportComms')
+                    elif prefix == 'WBP_SCOUT1':
+                        pg.A.OnScoutMessage(prefix, packet, route, name, '', 0, pg.A.ReportChannelID() or 0, 'TotalWarcraftReportComms')
+                    else:
+                        pg.A.OnWarbandMessage(prefix, packet, route, name)
 
 
 def say(lua, cmd):

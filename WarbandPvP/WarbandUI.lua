@@ -74,9 +74,10 @@ function A.ShowWarbandDetails(r)
         f.ctaValid=function() return f.record and W.records[f.record.id] and W.records[f.record.id].expiresAt>GetServerTime() end
         f:HookScript("OnShow",A.RefreshWarbandUI)
     end
-    W.details.record=W.records[r.id]; W.details:Show(); A.RefreshWarbandUI()
+    W.details.record=W.records[r.id]; A.Runtime.Show(W.details); A.RefreshWarbandUI()
 end
 function A.ShowWarbands()
+    if A.Runtime.Paused() then A.Print(A.Runtime.pauseMessage); return end
     if not W.panel then
         local f=A.Surface("WarbandPvPWarbands",580,720,"WARBANDS"); W.panel=f; W.page=1
         f.status=label(f,30,-166,520)
@@ -116,7 +117,7 @@ function A.ShowWarbands()
         button(f,"Recruitment",302,-628,248,A.ShowFinder)
         f:HookScript("OnShow",A.RefreshWarbandUI)
     end
-    W.panel:Show(); A.RefreshWarbandUI()
+    A.Runtime.Show(W.panel); A.RefreshWarbandUI()
 end
 function A.ShowWarbandWatches()
     if not W.watchPanel then
@@ -134,7 +135,7 @@ function A.ShowWarbandWatches()
         label(f,30,-628,520):SetText("Turning discovery off clears subscriptions and leaves your warband.\nDiscovery and subscriptions reset when you reload or log out.")
         f:HookScript("OnShow",A.RefreshWatchUI)
     end
-    W.watchPanel:Show(); A.RefreshWatchUI()
+    A.Runtime.Show(W.watchPanel); A.RefreshWatchUI()
 end
 function A.RefreshWatchUI()
     local f=W.watchPanel; if not f or not f:IsShown() then return end
@@ -200,6 +201,8 @@ function A.RefreshWarbandUI()
     end
 end
 function A.ShowFinder()
+    if A.Runtime.Paused() then A.Print(A.Runtime.pauseMessage); return end
+    if A.Runtime.Locked() then A.Print("Open recruitment after combat."); return end
     local F=A.finder
     if not F.panel then
         local f=A.Surface("WarbandPvPFinder",580,720,"RECRUITMENT"); F.panel=f; F.page=1
@@ -227,7 +230,7 @@ function A.ShowFinder()
         button(f,"Warband board",302,-628,248,A.ShowWarbands)
         f:HookScript("OnShow",A.RefreshFinderUI)
     end
-    A.FinderChoices(true); F.panel:Show(); A.RefreshFinderUI()
+    A.FinderChoices(true); A.Runtime.Show(F.panel); A.RefreshFinderUI()
 end
 function A.RefreshFinderUI()
     local F=A.finder; local f=F and F.panel

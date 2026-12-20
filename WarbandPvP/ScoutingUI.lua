@@ -13,7 +13,7 @@ function A.ShowEnemyScout(r)
         f.ctaValid=function() local record=f.record and A.records[f.record.id]; return record and record.expiresAt>GetServerTime() and A.ScoutSummary(record)~="" end
         f:HookScript("OnShow",A.RefreshScoutUI)
     end
-    S.panel.record=r; S.panel:Show(); A.RefreshScoutUI()
+    S.panel.record=r; A.Runtime.Show(S.panel); A.RefreshScoutUI()
 end
 function A.RefreshScoutUI()
     local f=A.scouting and A.scouting.panel

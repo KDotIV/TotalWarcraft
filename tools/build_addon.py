@@ -7,12 +7,15 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "WarbandPvP"
-VERSION = "0.7.13"
+VERSION = "0.7.14"
 PRODUCTION = ["Model.lua", "Theme.lua", "Windows.lua", "Scope.lua", "ReportChannel.lua", "ReportTransport.lua",
               "Presence.lua", "SessionLog.lua", "WarbandProtocol.lua", "Warbands.lua", "Finder.lua",
               "Scouting.lua", "ScoutingUI.lua", "WarbandUI.lua", "UI.lua", "Help.lua", "Activity.lua", "Map.lua", "MapPins.xml", "Report.lua", "AutoReports.lua",
-              "Notifications.lua", "MinimapReports.lua", "Core.lua", "Bindings.xml", "README.txt", "CHANGELOG.txt", "LICENSE.txt"]
-DEVELOPMENT = ["Diagnostics.lua", "DamageDiagnostics.lua", "Control.lua", "WarbandSimulation.lua", "Development.lua", "WARBAND_TESTING.txt", "DAMAGE_TESTING.txt"]
+              "Notifications.lua", "MinimapReports.lua", "Runtime.lua", "Outbound.lua",
+              "Core.lua", "Bindings.xml", "README.txt", "CHANGELOG.txt", "LICENSE.txt"]
+DEVELOPMENT = ["Diagnostics.lua", "DamageDiagnostics.lua", "Control.lua", "WarbandSimulation.lua",
+               "Development.lua",
+               "WARBAND_TESTING.txt", "DAMAGE_TESTING.txt", "LAYER_TESTING.txt"]
 
 def compile_lua(text, flavor):
     output, depth = [], 0
@@ -65,7 +68,7 @@ def build(flavor="release"):
     toc += [f for f in files if f.endswith((".lua", ".xml")) and f != "Bindings.xml"]
     data["Build.lua"] = f'local _, A = ...\nA.release = "{version}"\nA.buildFlavor = "{flavor}"\n'.encode()
     data["WarbandPvP.toc"] = ("\n".join(toc) + "\n").encode()
-    out = ROOT / "releases" / f"TotalWarcraft-{VERSION}-{flavor}"
+    out = ROOT / "releases" / ("TotalWarcraft-" + (version if flavor == "dev" else VERSION + "-release"))
     stage = out / "WarbandPvP"
     stage.mkdir(parents=True, exist_ok=True)
     for old in stage.rglob("*"):

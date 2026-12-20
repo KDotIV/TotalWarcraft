@@ -16,9 +16,15 @@ for flavor, directory in [('release', root), ('dev', dev)]:
 with zipfile.ZipFile(manifest['zip']) as z:
     assert all(n.startswith('WarbandPvP/') for n in z.namelist())
     names = {Path(n).name for n in z.namelist()}
-    assert not names.intersection({'ChannelDiagnostics.lua','CHANNEL_TESTING.txt','GuildTransport.lua','Control.lua','Diagnostics.lua','DamageDiagnostics.lua','DAMAGE_TESTING.txt','WarbandSimulation.lua','Development.lua','WARBAND_TESTING.txt','CrossedSwords.tga'})
+    assert not names.intersection({'ChannelDiagnostics.lua','CHANNEL_TESTING.txt','GuildTransport.lua','Control.lua','Diagnostics.lua','DamageDiagnostics.lua','DAMAGE_TESTING.txt','LAYER_TESTING.txt','WarbandSimulation.lua','Development.lua','WARBAND_TESTING.txt','CrossedSwords.tga'})
     code = '\n'.join(z.read(n).decode() for n in z.namelist() if n.endswith(('.lua','.txt','.toc')))
     for forbidden in ['TW_CHTEST1','TotalWarcraftTest','ShowChannelCheck','/tw channel','WBP_CTL1','WBP_WBT1','testMode','SetTestMode','simulate','synthetic','/tw demo','/tw remote','/tw layer','/tw test','/tw damage','DamageDiagnostic','SetTransport','SetWarbandSimulation']:
+        assert forbidden not in code, forbidden
+    assert not names.intersection({'DevQueue.lua', 'DevRuntime.lua'})
+    assert {'Runtime.lua', 'Outbound.lua'} <= names
+    for forbidden in ['A.LayerRx', 'A.LayerTx', 'WIRE_STATS', 'A.DiagnosticTrace', 'WarbandPvPDiagnosticsDB', manifest['version']+'-dev',
+                      'R.PrintStats', 'GetAddOnMemoryUsage', '/tw perf', 'A.CancelPendingControls', 'P.IsSimulation',
+                      'A.diagnosticExport', 'A.damageExport', 'A.LayerCommand', 'A.DamageCommand', 'P.TEST_PREFIX']:
         assert forbidden not in code, forbidden
 
 def release_client(name):
@@ -73,7 +79,9 @@ assert(A.SessionLogText():find('Names and in-game locations',1,true))
 for i=1,1600 do CLOCK=CLOCK+1; A.Trace('ROW','row-'..i) end
 local text=A.SessionLogText()
 assert(text:find('row%-1600') and not text:find('row%-1\n'))
-local lines=0; for _ in text:gmatch('\n') do lines=lines+1 end; assert(lines<=1504)
+-- Six header rows including PERF, followed by exactly 1500 retained events.
+local lines=0; for _ in text:gmatch('\n') do lines=lines+1 end
+assert(lines==1505 and text:find('\nPERF queue=',1,true))
 A.Trace('RESTRICTED','SECRET'); assert(A.SessionLogText():find('<restricted>',1,true))
 for i=1,1000 do A.Trace('FLOOD','ignored') end
 assert(#A.SessionLogText()<1000000)
@@ -91,6 +99,7 @@ assert(A.AssignBinding('WARBANDPVP_OPEN','')); assert(not bindings['CTRL-SHIFT-C
 ''')
 # Developer package still contains separately authorized tools and fixtures.
 assert (dev/'Control.lua').exists() and 'WBP_WBT1' in (dev/'WarbandProtocol.lua').read_text()
+assert (dev/'LAYER_TESTING.txt').exists() and 'isCrossShard=' in (dev/'Diagnostics.lua').read_text()
 for malformed in ['--@enddev','--@dev\nlocal x=1','--@dev\n--@release return\n--@enddev']:
     try: compile_lua(malformed,'release')
     except ValueError: pass

@@ -46,7 +46,16 @@ for _,fail in ipairs({false,true}) do
  for i=1,3 do
   assert(A.QueueWarbandWhisper(A.WB.Request('X',nil,nil,A.WB.UUID()),'Peer Reader','END:'..i))
  end
- assert(advanceTimers(1)==3 and attempts-before==3)
+ if fail and A.Outbound then
+  -- The mock returns throttle code 3. Only one attempt is allowed in
+  -- the first second. Each packet gets at most one delayed retry.
+  advanceTimers(1)
+  assert(attempts-before==1 and A.Outbound.Depth()==3)
+  advanceTimers(5)
+  assert(attempts-before==6 and A.Outbound.throttled==6)
+ else
+  assert(advanceTimers(1)==3 and attempts-before==3)
+ end
  assert(not next(A.warbands.queue) and activeTimers()==0)
 end
 sendFailure=false

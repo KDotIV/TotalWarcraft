@@ -20,7 +20,7 @@ local function live()
 --@dev
     if A.testMode or P.IsSimulation() then return false end
 --@enddev
-    return S.ready and P.Scope()~=nil and P.Read(IsInInstance)==false
+    return S.ready and A.Runtime.Outdoors() and P.Scope()~=nil
 end
 local function opposite(faction)
     local own=P.Read(UnitFactionGroup,"player")
@@ -58,8 +58,7 @@ local function send(packet,route,target)
     if route=="CHANNEL" then return A.SendReportChannel(PREFIX,packet) end
     local restricted=C_ChatInfo and C_ChatInfo.AreOutgoingAddonChatMessagesRestricted
     if type(restricted)=="function" and P.Read(restricted)~=false then return false end
-    local result=P.Read(C_ChatInfo and C_ChatInfo.SendAddonMessage,PREFIX,packet,route,target)
-    local ok=result==true or result==(Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0)
+    local ok=A.Outbound.Send(PREFIX,packet,route,target)
     if A.Trace then A.Trace("SCOUT_SEND",packet:sub(3,3).." "..route.." "..(ok and "accepted; receipt unconfirmed" or "unavailable")) end
     return ok
 end
@@ -137,8 +136,12 @@ function A.ResolveEnemyScout(report)
     if orphan.untilAt>GetTime() then attach(report.id,orphan.intel) end
 end
 function A.OnScoutMessage(prefix,packet,route,sender,_,zoneID,localID,channelName)
-    if secret(prefix) or secret(packet) or secret(route) or secret(sender) then return end
-    if prefix~=PREFIX or not live() or not P.Name(sender) then return end
+    if secret(prefix) or prefix~=PREFIX or A.Runtime.Paused() then return end
+--@dev
+    A.LayerRx(prefix,packet,route,sender,localID,channelName)
+--@enddev
+    if secret(packet) or secret(route) or secret(sender) then return end
+    if not live() or not P.Name(sender) then return end
     if route=="CHANNEL" then
         if not A.IsReportChannel(localID,channelName) then return end
     elseif route~="WHISPER" and (route~="GUILD" or P.Read(IsInGuild)~=true) then return end
@@ -205,6 +208,7 @@ function A.ScoutTick()
 end
 function A.ClearScouting()
     S.pending={}; S.orphans={}; S.probed={}; S.rates={}
+    if S.timer then S.timer:Cancel(); S.timer=nil end
     for _,r in pairs(A.records) do r.scout=nil end
     changed()
 end

@@ -64,10 +64,11 @@ end
 function A.SendReportChannel(prefix,packet)
     local id=A.ReportChannelID()
     if not id or not A.reportReady then return false end
-    local result=read(C_ChatInfo and C_ChatInfo.SendAddonMessage,prefix,packet,"CHANNEL",tostring(id))
-    return result==true or result==(Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0)
+    local accepted=A.Outbound.Send(prefix,packet,"CHANNEL",tostring(id))
+    return accepted
 end
 local function step()
+    if A.Runtime.Paused() then cancel(); C.lastConnect=nil; return end
     if C.working or C.stopping then return end
     C.working=true
     local function work()
@@ -112,6 +113,7 @@ local function connect(preflight)
     C.timer=C_Timer.NewTicker(1,step); step()
 end
 function A.OnReportChannelEvent(event,...)
+    if event~="PLAYER_LOGOUT" and A.Runtime.Paused() then return end
     if event=="PLAYER_LOGOUT" then C.stopping=true; cancel(); return end
     if event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" then
         if not A.db or not A.ForeverClient() then return end

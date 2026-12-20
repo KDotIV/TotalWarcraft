@@ -59,12 +59,31 @@ combat=true; function InCombatLockdown() return combat end
 function UnitAffectingCombat() return combat end
 function ShowUIPanel() error('unexpected native panel action') end
 function HideUIPanel() error('unexpected native panel action') end
+local map=WorldMapFrame
+local clear=map.RemoveAllPinsByTemplate
+local clears=0
+function map:RemoveAllPinsByTemplate(t)
+ assert(not combat,'protected map mutation')
+ clears=clears+1
+ return clear(self,t)
+end
+for i=1,10 do A.RefreshMap() end
+A.mapProvider:RemoveAllData()
+A.mapProvider:RefreshAllData()
+assert(clears==0)
 local before=#frames
 A.toast.scripts.OnClick(A.toast,'LeftButton')
 assert(#frames==before and not A.details and A.pendingDetails and not A.toast:IsShown())
 local log=A.SessionLogText()
 assert(log:find('ALERT_CLICK',1,true) and log:find('UI_DEFER',1,true) and log:find('lockdown=true',1,true))
 combat=false; emitEvent('PLAYER_REGEN_ENABLED'); advanceTimers(.1)
+assert(clears==4)
+map.RemoveAllPinsByTemplate=clear
+InputUtil={IsGamepadUIEnabled=function() return true end}
+local old=map.map
+A.OpenMap({mapID=99,x=.1,y=.2})
+assert(old==map.map)
+InputUtil=nil
 assert(A.details:IsShown() and not A.pendingDetails)
 -- Already-visible details are not repeatedly requeued by refreshes in combat.
 combat=true; A.RefreshReportSurfaces(); assert(not A.pendingDetails)

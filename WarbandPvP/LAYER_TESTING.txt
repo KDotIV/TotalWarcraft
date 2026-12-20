@@ -1,0 +1,102 @@
+TotalWarcraft | Layer checks v3 | Three-player test for WoW Forever
+
+Install this ZIP's WarbandPvP folder directly under _forever_/Interface/AddOns.
+Keep one copy. Restart WoW. Everyone runs /tw layer and checks for "Layer
+checks v3". This works in the dev build without /tw test on. Use ordinary WoW
+invites. No warband, Finder, PvP opponent or special permissions are needed.
+
+DEVELOPER QUICK CHECKS
+  Run /tw perf outdoors. Expect world=active even if you are in a raid
+  group or waiting in a queue. Enter a dungeon, raid instance, arena or
+  battleground. Expect world=paused and the appropriate instance name
+  (dungeon, raid, arena or battleground).
+  Inside, expect no new field reports, scouting, warband updates,
+  invitations, recruitment searches, shared positions, pins or alerts.
+  A protected window can stay visible until combat ends. Its report is
+  discarded. Entering an instance stops layer and damage recording.
+  Leave the instance without leaving your party or raid. Check /tw perf
+  for world=active. New outdoor reports should appear again. For a
+  controlled check use /tw test on with guildmates and /tw report
+  outdoors. Run /tw test off afterward. Keep live reports for real PvP.
+  Old requests are discarded. Expired warbands need a new start or join.
+  Start a new capture if needed. Warbands still use normal parties.
+
+  For a popup test, have another client report outdoors. Click the alert
+  while fighting. Leave combat and check that the current report opens
+  once. Repeat and let the alert time out. No details should open then.
+  Save /tw export if an action fails. Include what you clicked and when.
+  The perf line shows session totals, the current and peak queue depth,
+  delayed sends, throttles, expired work and memory if WoW exposes it.
+  An accepted send alone cannot confirm that a peer received it.
+
+PRIVACY AND MESSAGES
+  Starting a layer check now records incoming and outgoing TotalWarcraft
+  addon messages on this client, including rejected inputs. The payload
+  encoding is reversible. Logs can contain names, locations, identifiers,
+  warband details and developer commands. Do not post raw exports publicly.
+  Ordinary chat and other addon prefixes are excluded. Nothing is uploaded.
+  Save any older checks you need before using /tw layer clear.
+  The 15-minute limit, 1,200 rows and 256 messages or 128 KiB of message
+  records keep the log bounded. Keep runs short. /tw layer shows counters.
+  Capture stops on reload or logout. /tw layer clear removes saved checks.
+
+Use the same faction and ruleset. Pause automatic swaps, invites and refreshes
+in other addons. Stay alive, visible, on the ground and out of combat at one
+distinct outdoor spot away from borders and quest phase changes.
+
+A leads. B is a second observer grouped with A and visible to A. C stands
+ungrouped at the same spot. Ideally C and A/B cannot see one another. If
+everyone already sees everyone, label it a control. That run cannot show if
+joining brought players together. Keep everyone stationary through each run.
+
+PARTY
+  All three run /tw layer start party
+  All three run /tw layer snap before
+  Each tester records what they see, e.g. /tw layer mark see B only
+  A invites C through WoW. C accepts. Record who sees whom immediately.
+
+RAID
+  After exporting the party run, restore a comparable starting split with
+  A and B together in a normal party and C ungrouped.
+  All three run /tw layer start raid
+  A converts the A+B party to a raid BEFORE inviting C.
+  All three run /tw layer snap converted
+  Check that A and B still see each other. Record any change or new notice.
+  A invites C to that raid. C accepts. Keep all three in the same subgroup.
+
+AFTER C ACCEPTS IN EACH RUN
+  Everyone runs /tw layer snap joined before refreshing if possible.
+  All three run /tw presence on to share real positions with the group.
+  Keep it on for at least 30 seconds. /tw layer should show packets.
+  This works in a party or raid, even when players cannot see each other.
+  No need to send a public PvP report. If all three also share a guild and
+  want a simulated report, everyone runs /tw test on first, then A runs
+  /tw report once. Everyone runs /tw test off after checking receipt.
+  Note who sees a blue world refresh notice, including the leader.
+  If offered, use Blizzard's Refresh Now when safe. Mark the click with
+  /tw layer mark clicked refresh and run /tw layer snap after
+  If no notice appears, record /tw layer mark no prompt
+  Each client samples at +30 and +60 seconds from its first observation of
+  the matching three-member roster. At each reminder, use /tw layer mark
+  with what you can see. If reminders are missing, use /tw layer snap 30
+  and /tw layer snap 60 manually. If still pending, record the later outcome
+  or mark unresolved before the 15-minute capture limit.
+  All three run /tw presence off if they enabled it for this test.
+  All three run /tw layer stop
+  All three run /tw layer export last
+  Copy with Ctrl+A and Ctrl+C. Save separately by run and player. Check
+  names, locations and identifiers before sharing. /tw layer export includes
+  older captures too. /tw export is the general session journal.
+
+Compare all six logs by server time. Check which clients actually transferred
+and whether the group saw one another afterward. The invite flag only describes
+the invitation. An outside status is relative to the group's shard. Visibility
+is local to one client. If everyone moves together, the original encounter
+may still be elsewhere. Three players test raid mode within one subgroup.
+
+IF THE INTERFACE BLOCKS AN ACTION
+  Keep the usual addons on for the first attempt. /tw layer start ui also
+  works alone. Note the exact click, combat state and any error text.
+  After combat, use /tw layer stop and /tw layer export last. Also copy
+  /tw export before reloading, logging out or disabling addons. Save each
+  export to a separate file. Only the layer export is used for replay.

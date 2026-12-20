@@ -26,14 +26,24 @@ local function live()
 --@dev
     if A.testMode or P.IsSimulation() then return false end
 --@enddev
+    if A.Runtime.Paused() then return false end
     return W.enabled and W.ready and P.Scope()~=nil
 end
 local function api(name,...) return P.Read(C_LFGList and C_LFGList[name],...) end
+local function locked() return A.Runtime.Locked() or A.Runtime.Paused() end
+-- Searching and composing listings share client state with other Finder UIs.
+local function finderVisible()
+    local function visible(frame)
+        return frame and P.Read(frame.IsVisible,frame)==true
+    end
+    return visible(LFGParentFrame) or visible(DaylightUILfg)
+end
 local function available()
     return api("IsPremadeGroupFinderEnabled")==true
 end
 local function number(v) return not secret(v) and type(v)=="number" and v==v and v%1==0 and v>0 and v<1000000 end
 function A.FinderChoices(refresh)
+    if locked() or finderVisible() then return F.choices end
     if not refresh and F.choicesAt and GetTime()-F.choicesAt<15 then return F.choices end
     F.choicesAt=GetTime()
     local choices,seen={},{}
@@ -123,6 +133,11 @@ local function active()
     return true,api("GetActiveEntryInfo")
 end
 local function reconcile(created)
+    if secret(created) or locked() then
+        -- An unreadable or replacement event must never authorize later removal.
+        if secret(created) or created==true then F.owned=nil; F.operation=nil end
+        return
+    end
     local has,entry=active(); local fp,id=fingerprint(entry)
     local op=F.operation
     if op then
@@ -142,6 +157,7 @@ local function reconcile(created)
     end
 end
 function A.FinderSync(retry)
+    if A.Runtime.Paused() then return end
     if not A.db then return end
     if not live() or A.db.finderEnabled~=true then
         F.search=nil; F.pending={}
@@ -155,7 +171,19 @@ function A.FinderSync(retry)
     -- Discovery alone is not consent to recruit. An idle addon does not inspect
     -- native listings, enumerate activities, or react to combat/roster changes.
     -- Finish cleanup only for a listing this session actually owns/created.
-    if not p and not F.owned and not F.operation then return end
+    local idle=not p and not F.owned and not F.operation
+    if not idle and (locked() or finderVisible()) then
+        F.resumeStatus=F.resumeStatus or F.status
+        F.pauseStatus=locked() and "Recruitment waits until combat ends." or "Close Group Finder to resume recruitment."
+        status(F.pauseStatus)
+        return
+    end
+    if F.resumeStatus then
+        local previous=F.resumeStatus
+        F.resumeStatus=nil
+        if F.status==F.pauseStatus then status(previous) end
+    end
+    if idle then return end
     reconcile()
     if F.operation then return end
     local chosen,zoneReason
@@ -169,7 +197,6 @@ function A.FinderSync(retry)
         or p and chosen and (p.id..":"..chosen.id..":"..tostring(chosen.manual)) or "idle"
     if not retry and F.attemptKey==key then return end
     if retry and F.lastAttempt and GetTime()-F.lastAttempt<5 then status("Wait a few seconds before retrying recruitment."); return end
-    if P.Read(InCombatLockdown)~=false then status("Recruitment waits until combat ends."); return end
     if shouldRemove then
         F.attemptKey=key; F.lastAttempt=GetTime()
         F.operation={kind="remove",at=GetTime()}
@@ -214,15 +241,17 @@ function A.SelectFinderActivity(id)
     return false,"That activity is not available on this client."
 end
 function A.FinderSearch()
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
     -- Called only by the explicit Search button or /tw find. Search results
     -- subscribe to listings; neither this path nor a result handler joins them.
+    if locked() then return false,"Search after combat." end
+    if finderVisible() then return false,"Close Group Finder before searching for warbands." end
     if not W.enabled then A.SetWarbandsEnabled(true) end
     if not live() or A.db.finderEnabled~=true then return false,"Enable discovery and public recruitment first." end
     local c=selection()
     if not c then local loc=A.CurrentLocation(); c=zoneChoice(loc and loc.mapID) end
     if not c then return false,"Choose a suitable activity in Recruitment first." end
     if F.search or (F.lastSearch and GetTime()-F.lastSearch<30) then return false,"Recruitment searches are limited to once every 30 seconds." end
-    if P.Read(InCombatLockdown)~=false then return false,"Search after combat." end
     F.search={activity=c.id,untilAt=GetTime()+12}; F.lastSearch=GetTime()
     local ok=call("Search",c.category,0,0,nil,false,nil,{c.id})
     if not ok then F.search=nil; status("Recruitment search blocked; retry here when available."); return false,F.status end
@@ -231,6 +260,7 @@ end
 local function results()
     local search=F.search; F.search=nil
     if not search or search.untilAt<=GetTime() or not live() or A.db.finderEnabled~=true then return end
+    if locked() or finderVisible() then status("Search interrupted. Retry after combat with Group Finder closed."); return end
     local _,ids=P.Read(C_LFGList and C_LFGList.GetSearchResults)
     local probes=0
     for i=1,50 do
@@ -254,8 +284,19 @@ local function results()
     end
     status(probes>0 and "Checking fresh TotalWarcraft affiliations; open the warband board." or "No new eligible leaders found; known contacts still work.")
 end
+function A.CurrentFinderPacket(f,key)
+    if not live() or not A.db.finderEnabled or locked() or finderVisible() then return false end
+    if f[2]=="D" then
+        local request=F.pending[key]
+        return request and request.nonce==f[5] and request.untilAt>GetTime() and not W.watches[key]
+    end
+    local p=party()
+    if not p or not F.owned or F.operation or p.id~=f[3] or p.session~=f[4] then return false end
+    local has,entry=active()
+    return has==true and F.owned.warband==p.id and F.owned.fingerprint==fingerprint(entry)
+end
 function A.OnFinderDiscovery(f,sender,key)
-    if not live() or A.db.finderEnabled~=true then return end
+    if not live() or A.db.finderEnabled~=true or locked() then return end
     if f[2]=="D" then
         local p=party()
         if not p or not F.owned or F.operation then return end
@@ -296,6 +337,12 @@ function A.InitFinder()
     F.events=CreateFrame("Frame")
     for _,e in ipairs({"LFG_LIST_SEARCH_RESULTS_RECEIVED","LFG_LIST_SEARCH_FAILED","LFG_LIST_ACTIVE_ENTRY_UPDATE"}) do pcall(F.events.RegisterEvent,F.events,e) end
     F.events:SetScript("OnEvent",function(_,e,created)
+        if A.Runtime.Paused() then
+            -- Another addon may have replaced a listing with identical details.
+            -- Do not act on it or claim it when we resume.
+            if e=="LFG_LIST_ACTIVE_ENTRY_UPDATE" then F.owned=nil; F.operation=nil end
+            return
+        end
         if e=="LFG_LIST_SEARCH_RESULTS_RECEIVED" then results()
         elseif e=="LFG_LIST_SEARCH_FAILED" and F.search then F.search=nil; status("Recruitment search failed; retry here.")
         elseif e=="LFG_LIST_ACTIVE_ENTRY_UPDATE" and (F.owned or F.operation) then reconcile(created) end

@@ -1,4 +1,4 @@
-TOTALWARCRAFT 0.7.13
+TOTALWARCRAFT 0.7.14
 World of Warcraft: Forever only (Interface 16001)
 
 Quickly form parties to seek out world PvP or rally your faction to retaliate
@@ -9,6 +9,11 @@ for warbands. One managed dialog is visible at a time, with Back navigation and
 a draggable military frame. No external backend or third-party library is needed.
 
 FEATURES
+- World activity pauses in dungeons, raid instances, arenas and battlegrounds.
+  Outdoor raid members can send and receive PvP reports. Entering an instance
+  clears outstanding invitations and combat checks. Expired warbands stay closed.
+- Defer protected window changes, recheck pending actions and pace warband
+  messages. The session export includes queue and UI activity.
 - Native minimap markers for accepted reports, with the world map closed. Own
   reports are included; markers follow the reported spot, zoom and rotation,
   group overlapping icons and expire with the report. Toggle on /tw or with
@@ -58,7 +63,7 @@ are not cross-client layer keys. A UUID, map position, listing, native group joi
 or transfer event does not establish arrival at the original fight. Parties-only
 is a product choice, not proof that outdoor raids cannot share a layer.
 
-Twenty-one offline suites cover isolated Lua clients and the physically
+The offline suites cover isolated Lua clients and the physically
 stripped release ZIP. The two-client 0.6.1 live simulation established messaging,
 member updates and teardown; it did not validate native grouping or layer arrival.
 Finder calls and the revised 0.7 UI/invitations still require live acceptance.
@@ -159,6 +164,94 @@ WarbandPvP/WARBAND_TESTING.txt - three real clients, optional dummy party slots
  docs/assets/ui-layout-preview.html - offline layout reference, not a game capture
 Historical /cta commands in older research documents refer to older builds.
 Current player commands use /tw; the board is /tw show, not /tw warband.
+
+HEADLESS LAYER TESTS
+Run from the repo root with the development dependencies installed. The lab
+builds the dev ZIP, loads three independent Lua clients and advances a virtual
+clock. No WoW login, separate web service, Docker or human testers are needed.
+
+  .\.venv\Scripts\python.exe tools\layer_lab.py
+  .\.venv\Scripts\python.exe tools\layer_lab.py --mode raid --scenario cancel --delivery duplicate
+  .\.venv\Scripts\python.exe tools\layer_lab.py --delivery all --logs probe-logs\layer-lab
+
+The last command runs 56 cases and writes summary.txt and three synthetic
+diagnostic exports per case. Repeating a case replaces its files in that folder.
+Nothing is installed or sent to the game. The report travels over a simulated
+TotalWarcraftReportComms channel with different local indexes. Group position
+updates travel over PARTY or RAID. A leads, B observes and C joins.
+
+Choose --mode party, raid or both. Choose --scenario same (control), guest
+(C moves), leader (only A moves), group (A and B leave the original spot to
+join C), delayed (C moves at 45 seconds), cancel (C's refresh is cancelled),
+split (no refresh) or all. The --delivery option changes only C's report.
+Use normal, duplicate, drop, delay (eight seconds) or all.
+
+The result checks the addon's logs and received reports against scripted
+conditions. Placement and sight at a fixed outdoor landmark are inputs.
+The lab cannot establish which outcome Blizzard selects or verify an actual
+encounter. For a live comparison, see WarbandPvP/LAYER_TESTING.txt.
+
+REPLAY SAVED LAYER EXPORTS
+Save each player's complete /tw layer export last as a separate text file.
+Include the diagnostics header. A full /tw layer export with multiple runs
+also works. Use UTF-8 or UTF-16 with a byte order mark. Ordinary /tw export,
+damage and channel diagnostics have different formats.
+
+Try the redacted example based on the November 20 zone change.
+  .\.venv\Scripts\python.exe tools\layer_lab.py --replay tests\fixtures\legacy_layer_v1.txt
+
+For a group, pass the files together in any order. Choose the actual paths.
+  .\.venv\Scripts\python.exe tools\layer_lab.py --replay "A.txt" "B.txt" "C.txt" --logs probe-logs\replay
+
+Each run gets its own isolated Lua client running the current dev ZIP. Replay
+advances its clock to recorded events and snapshots. It supplies recorded
+unit and group data to the addon and compares available layer fields against
+the export. The v1 format lacks some of the v2 observations. A missing roster
+stays unknown. Event registrations, session traces and dummy warband slots
+do not count as native transfers or party members. Replay cannot reconstruct
+unlogged transitions or the server's choice of layer.
+
+The v3 layer capture format records TotalWarcraft messages from /tw layer start
+through stop, logout or timeout. See WarbandPvP/LAYER_TESTING.txt for consent,
+limits and a three-client position test. Bytes are hex encoded and reversible.
+Keep exports private. /tw layer clear erases saved checks. Normal chat and
+other prefixes are excluded. Older v1/v2 runs have no original payloads.
+
+Replay passes WIRE RX bytes through CHAT_MSG_ADDON on the receiving client
+with its own channel number and most recent captured roster. TX entries are
+attempts only. Accepted local reports seed duplicate detection. No outgoing
+packet is broadcast, converted into a receive or sent to a real client.
+Controllers remain unauthorized. The JSON timeline shows directions, routes,
+prefixes, byte counts, handler effects and blocked actions without raw payloads.
+MATCH checks the observations and packet round trip. Client state predating
+capture (such as a pending whisper request) can change how a handler responds.
+It does not establish that every packet was delivered or every UI event ran.
+
+For optional checks against the affected player's addon versions, see
+docs/ADDON_COMPATIBILITY.md. Third-party files stay outside both ZIPs.
+
+MATCH (exit 0) means the checked fields agree. DIFF (1) shows changed values
+and source lines. Invalid input returns 2. PARTIAL (3) flags incomplete
+evidence such as dropped rows or a missing stop. Differences take priority.
+The optional output folder receives replay-summary.txt and replay-timeline.json.
+The timeline orders streams by server second and keeps file order for ties.
+Subsecond clocks are local. Simultaneous observations alone cannot confirm
+that everyone reached the fight. File names, labels and manual notes may
+identify players. Keep raw exports and replay output in ignored probe-logs/.
+
+OFFLINE COMBAT AND LOAD CHECKS
+  .\.venv\Scripts\python.exe tools\layer_lab.py --stress --logs probe-logs\restrictions
+
+Run the current developer build in the simulated client. This tests protected
+frame operations, report clicks, combat timing, Finder results, message
+throttling and memory without WoW or human players. Read stress.txt for the
+summary. See docs/RESTRICTION_LAB.md for model assumptions and interpretation.
+
+The developer build shows world=active or world=paused in /tw perf. Dungeons, raid
+instances, arenas and battlegrounds pause world activity and stop active
+captures. Outdoor raids can still send and receive PvP reports.
+Upon return, the addon accepts fresh data and discards expired memberships.
+See WarbandPvP/LAYER_TESTING.txt for the in-game checks.
 
 VALIDATION
 Run .venv\Scripts\python.exe tests/test_*.py individually. Tests use Lua 5.1 mocks,

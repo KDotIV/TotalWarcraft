@@ -3,10 +3,11 @@ local P=A.WB
 local W={records={},history={},owners={},watches={},subscribers={},queue={},invites={},inviteConsents={},rates={}}
 A.warbands=W
 local HOME=Enum and Enum.PartyCategory and Enum.PartyCategory.Home or 1
-local lastFlush=-10; local budget,refill=40,0
+local budget,refill=40,0
 local function size(t) local n=0; for _ in pairs(t) do n=n+1 end; return n end
 local function trace(kind,message) if A.Trace then A.Trace("WARBAND_"..kind,message) end end
 function A.UpdateWarbandTimer()
+    if A.Runtime.Paused() then return end
     local finder=A.finder
     local interval=next(W.queue) and .25 or (W.enabled or (finder and (finder.owned or finder.operation))) and 1 or nil
     if W.timerInterval==interval then return end
@@ -23,30 +24,12 @@ local function enqueue(packet,route,target,key)
     if not packet then return false end
     key=key or (route..":"..(target or "")..":"..packet:sub(1,3))
     key=P.ActivePrefix()..":"..key
-    if not W.queue[key] and size(W.queue)>=96 then trace("DROP","outgoing queue full"); return false end
-    local previous=W.queue[key]; local kind=packet:sub(3,3)
-    W.queue[key]={packet=packet,route=route,target=target,at=GetTime(),prefix=P.ActivePrefix(),
-        order=previous and previous.order or GetTime(),priority=(kind=="A" or kind=="G") and 1 or 0,key=key}
-    A.UpdateWarbandTimer()
-    return true
+    return A.Outbound.Enqueue(packet,route,target,key)
 end
 local function whisper(packet,target,key) return enqueue(packet,"WHISPER",target,key) end
 function A.QueueWarbandWhisper(packet,target,key) return whisper(packet,target,key) end
 local function flush()
-    if GetTime()-lastFlush<.25 then return end
-    local nextItem
-    for key,item in pairs(W.queue) do
-        if GetTime()-item.at>25 then W.queue[key]=nil
-        elseif not nextItem or item.priority<nextItem.priority
-            or (item.priority==nextItem.priority and (item.order<nextItem.order or (item.order==nextItem.order and key<nextItem.key))) then nextItem=item end
-    end
-    if not nextItem then A.UpdateWarbandTimer(); return end
-    W.queue[nextItem.key]=nil; lastFlush=GetTime()
-    local result=P.Read(C_ChatInfo and C_ChatInfo.SendAddonMessage,nextItem.prefix,nextItem.packet,nextItem.route,nextItem.target)
-    local ok=result==true or result==(Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0)
-    W.sendStatus=ok and "accepted; delivery unconfirmed" or "rejected/unavailable"
-    trace("SEND",nextItem.prefix.." "..nextItem.route.." "..nextItem.packet:sub(1,3).." "..W.sendStatus)
-    A.UpdateWarbandTimer()
+    A.Outbound.Flush()
 end
 function A.WarbandNativeInfo()
     if P.Read(IsInRaid,HOME)~=false then return nil,"Normal parties only; raids are not supported." end
@@ -78,13 +61,18 @@ local function rootMatch(f,sender)
     local m=W.member
     return m and f[3]==m.id and f[4]==m.session and P.Key(sender)==m.ownerKey
 end
-local function broadcast(packet,kind,id)
+local function broadcast(packet,kind,id,targets)
     if P.Read(IsInGuild)==true then enqueue(packet,"GUILD",nil,kind..id..":GUILD") end
     if P.Read(IsInGroup,HOME)==true and P.Read(IsInRaid,HOME)==false then enqueue(packet,"PARTY",nil,kind..id..":PARTY") end
-    local targets={}
-    for key,s in pairs(W.subscribers) do if s.untilAt>GetTime() then targets[key]=s.name end end
-    for key,m in pairs(W.host and W.host.members or {}) do if key~=P.Key(P.UnitName("player")) then targets[key]=m.name end end
+    if not targets then
+        targets={}
+        for key,s in pairs(W.subscribers) do if s.untilAt>GetTime() then targets[key]=s.name end end
+        local own=P.Key(P.UnitName("player"))
+        for key,m in pairs(W.host and W.host.members or {}) do if key~=own then targets[key]=m.name end end
+        A.Outbound.SharedTargets(targets)
+    end
     for key,name in pairs(targets) do whisper(packet,name,kind..id..":"..key) end
+    return targets
 end
 local function closeHistory(id,owner,session,seq)
     W.history[id]={owner=owner,session=session,maxSeq=seq,closed=true,untilAt=GetTime()+190,seq={}}
@@ -178,14 +166,15 @@ local function publish()
     if not packet or not r then A.Print("Warband snapshot could not be encoded."); return end
     r.owner=h.owner; r.ownerKey=h.ownerKey; r.groups=readGroups(groupPayload(h),GetServerTime())
     W.records[h.id]=r
-    broadcast(packet,"A",h.id)
+    local targets=broadcast(packet,"A",h.id)
     h.seq=h.seq+1; local groups=P.Header("G",h.id,W.session,h.seq); groups[11]=groupPayload(h)
-    broadcast(P.Pack(groups),"G",h.id)
+    broadcast(P.Pack(groups),"G",h.id,targets)
     h.lastPublish=GetTime(); h.lastLoc=loc; h.dirty=false
     trace("SNAPSHOT","id="..h.id.." seq="..h.seq.." members="..size(h.members))
     changed()
 end
 function A.StartWarband(title,reportID)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
     if W.host or W.member or W.join then return false,"Leave/end your current warband or pending join first." end
     if not W.ready or not P.Scope() then return false,"Warband messaging/scope unavailable." end
     if W.lastStart and GetTime()-W.lastStart<15 then return false,"Wait 15 seconds between starting warbands." end
@@ -238,6 +227,7 @@ function A.LeaveWarband()
     if A.FinderSync then A.FinderSync() end
 end
 function A.SetWarbandsEnabled(enabled)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
     if not enabled then
         A.LeaveWarband()
         for _,s in pairs(W.watches) do whisper(P.Request("X",nil,nil,P.UUID()),s.name,"UNWATCH:"..P.Key(s.name)) end
@@ -255,12 +245,16 @@ function A.SetWarbandsEnabled(enabled)
 --@release     A.Print(W.enabled and "Warband discovery ON this session (guild/party and named subscriptions)." or "Warband discovery OFF.")
 end
 function A.WatchWarband(name,expectedID,expectedSession)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
     local key=P.Key(name)
     if not key or not W.ready or not P.Scope() then return false,"Valid full character name and messaging required." end
     if not W.watches[key] and size(W.watches)>=8 then return false,"At most eight named subscriptions." end
     if W.watches[key] and GetTime()-W.watches[key].at<5 then return false,"Wait before resubscribing." end
+    if not whisper(P.Request("S",nil,nil,P.UUID()),name,"SUB:"..key) then
+        return false,"Warband queue busy. Try subscribing again shortly."
+    end
     W.enabled=true; W.watches[key]={name=name,at=GetTime(),expectedID=expectedID,expectedSession=expectedSession}
-    whisper(P.Request("S",nil,nil,P.UUID()),name,"SUB:"..key); flush()
+    flush()
     return true,"Subscribed to "..name.."; their active warband will appear when received."
 end
 function A.UnwatchWarband(name)
@@ -274,6 +268,7 @@ function A.UnwatchWarband(name)
     return true,"Subscription removed."
 end
 function A.JoinWarband(id)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
     local r=W.records[id]
     if W.host or W.join or (W.member and W.member.id~=id) then return false,"Already in a warband or waiting for a join reply." end
     if not r or r.expiresAt<=GetServerTime() or (not r.recruiting and not (W.member and W.member.id==id)) then return false,"Listing expired or recruiting closed." end
@@ -285,7 +280,10 @@ function A.JoinWarband(id)
     local nonce=P.UUID()
     local memberSession=W.member and W.member.memberSession or P.UUID()
     W.join={id=id,session=r.session,owner=r.owner,ownerKey=r.ownerKey,nonce=nonce,memberSession=memberSession,untilAt=GetTime()+30}
-    whisper(P.Request("J",id,r.session,nonce,{info.mode,info.leader,info.count,memberSession}),r.owner,"JOIN:"..id)
+    if not whisper(P.Request("J",id,r.session,nonce,{info.mode,info.leader,info.count,memberSession}),r.owner,"JOIN:"..id) then
+        W.join=nil
+        return false,"Warband queue busy. Try joining again shortly."
+    end
 --@dev
     flush(); changed(); return true,P.IsSimulation() and "[TEST] Joining as a separate simulated party host; no native invitation." or "Joining TotalWarcraft warband; native party invitations are a separate step."
 --@enddev
@@ -378,6 +376,7 @@ local function inviteConsent(invite,key)
         and (not invite.memberSession or c.memberSession==invite.memberSession)
 end
 function A.InviteWarbandMember(name)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
 --@dev
     if P.IsSimulation() or A.testMode then return false,"[TEST] Native party invitations are disabled in test mode." end
 --@enddev
@@ -390,7 +389,7 @@ function A.InviteWarbandMember(name)
     if not inviteConsent(invite,key) then return false,"Waiting for this recruit's fresh join confirmation." end
     local info,reason=A.WarbandNativeInfo()
     if not info or info.mode=="member" or info.count>=5 then return false,reason or "You must lead a party with space." end
-    if P.Read(InCombatLockdown)~=false then return false,"Use Invite after combat." end
+    if A.Runtime.Locked() then return false,"Use Invite after combat." end
     local fn=C_PartyInfo and C_PartyInfo.InviteUnit
     if type(fn)~="function" then return false,"Invite API unavailable; invite this player using the game UI." end
     if P.UnitFor(invite.name) then W.invites[key]=nil; changed(); return true,"Already in your party." end
@@ -412,7 +411,7 @@ local function autoInvite()
     if P.IsSimulation() or A.testMode then return end
 --@enddev
     if not W.enabled or not (W.host or W.member) then W.invites={}; W.inviteConsents={}; return end
-    if P.Read(InCombatLockdown)~=false then return end
+    if A.Runtime.Locked() then return end
     local now=GetTime(); W.inviteAttempts=W.inviteAttempts or {}
     for key,c in pairs(W.inviteConsents) do if c.untilAt<=now then W.inviteConsents[key]=nil end end
     for i=#W.inviteAttempts,1,-1 do if now-W.inviteAttempts[i]>=60 then table.remove(W.inviteAttempts,i) end end
@@ -449,7 +448,7 @@ local function handleUpdate(f,sender,key)
         g.active=f[12]~="member" and P.Key(f[13])==key
         g.count=count; g.mapID=map; g.x=x/10000; g.y=y/10000; g.updatedAt=at; h.dirty=true
     end
-    if GetTime()-(m.lastAck or 0)>=30 then
+    if GetTime()-(m.lastAck or 0)>=45 then
         whisper(P.Request("K",h.id,W.session,m.session,{seq,m.slot,g and g.name or "-"}),sender,"LEASE:"..key)
         m.lastAck=GetTime()
     end
@@ -498,7 +497,18 @@ local function handleState(f,sender,key,route)
     trace("RECEIVE",P.ActivePrefix().." "..f[2].." id="..r.id.." seq="..r.seq.." sender="..key); changed()
 end
 function A.OnWarbandMessage(prefix,packet,route,sender)
-    if issecretvalue and (issecretvalue(prefix) or issecretvalue(packet) or issecretvalue(route) or issecretvalue(sender)) then return end
+    if issecretvalue and issecretvalue(prefix) then return end
+    if prefix==P.PREFIX
+--@dev
+        or prefix==P.TEST_PREFIX
+--@enddev
+    then
+        if A.Runtime.Paused() then return end
+--@dev
+        A.LayerRx(prefix,packet,route,sender)
+--@enddev
+    else return end
+    if issecretvalue and (issecretvalue(packet) or issecretvalue(route) or issecretvalue(sender)) then return end
     if prefix~=P.ActivePrefix() or not W.ready or not W.enabled or not P.Name(sender) or type(packet)~="string" or #packet>255 then return end
 --@dev
     if P.IsSimulation() and (not W.testReady or A.testMode~=true) then return end
@@ -595,6 +605,7 @@ local function memberTick()
     whisper(packet,m.owner,"MEMBER:"..m.id)
 end
 function A.WarbandTick()
+    if A.Runtime.Paused() then return end
     if A.FinderTick then A.FinderTick() end
     if not W.enabled and not next(W.queue) then A.UpdateWarbandTimer(); return end
     if W.lastMaintenance and GetTime()-W.lastMaintenance<1 then flush(); return end
@@ -634,6 +645,7 @@ function A.WarbandArrival(r)
     return (W.transferPending and "World refresh pending" or "In assigned party; co-location unverified")
 end
 function A.WarbandCommand(input)
+    if A.Runtime.Paused() then return end
     local cmd,arg=input:match("^%s*(%S*)%s*(.-)%s*$"); cmd=cmd:lower()
     local ok,msg
 --@dev
@@ -690,6 +702,7 @@ function A.InitWarbands()
     local frame=CreateFrame("Frame")
     for _,e in ipairs({"CHAT_MSG_ADDON","GROUP_ROSTER_UPDATE","PARTY_LEADER_CHANGED","PLAYER_ENTERING_WORLD","PLAYER_LOGOUT","SHARD_TRANSFER_IMMINENT","SHARD_TRANSFER","SHARD_TRANSFER_CANCELLED"}) do pcall(frame.RegisterEvent,frame,e) end
     frame:SetScript("OnEvent",function(_,e,...)
+        if A.Runtime.paused then return end
         if e=="CHAT_MSG_ADDON" then A.OnWarbandMessage(...)
         elseif e=="PLAYER_LOGOUT" then A.LeaveWarband()
         else

@@ -3,6 +3,7 @@
 SETUP = r'''
 Minimap=CreateFrame('Minimap',nil,UIParent); Minimap:SetSize(200,200); Minimap:Show()
 Minimap.IsVisible=Minimap.IsShown
+function Minimap:IsProtected() return false end
 nativeHidden=0; Minimap:SetScript('OnHide',function() nativeHidden=nativeHidden+1 end)
 viewRadius=100; heading=0; rotating=false; ignoreRotation=false; shape='ROUND'
 worldID=0; playerNorth=0; playerWest=0; playerMap=1; positionReads=0; conversions=0
@@ -213,4 +214,18 @@ function UnitPlayerControlled(u) return UnitIsPlayer(u) end
 fight(); advanceTimers(4); event('UNIT_COMBAT','target','WOUND'); advanceTimers(1)
 assert(combat and A.minimapReports.count==1 and reportCount()==1 and not WorldMapFrame:IsShown())
 advanceTimers(1); assert(reportCount()==1)
+-- A skin can put the minimap in a protected hierarchy while fighting.
+function Minimap:IsProtected() return true end
+function InCombatLockdown() return true end
+local M=A.minimapReports
+local pin=M.pins[1]
+local hide=pin.Hide
+pin.Hide=function() error("protected minimap mutation") end
+A.RefreshMinimapReports()
+assert(not M.timer and M.status=="waiting for combat to end")
+A.SetMinimapReportsEnabled(false)
+pin.Hide=hide
+function InCombatLockdown() return false end
+emitEvent("PLAYER_REGEN_ENABLED")
+assert(M.count==0 and not pin:IsShown())
 ''')

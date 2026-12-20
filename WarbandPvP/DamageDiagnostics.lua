@@ -331,10 +331,12 @@ local function export()
         local scroll=CreateFrame("ScrollFrame",nil,f,"UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT",28,-208); scroll:SetPoint("BOTTOMRIGHT",-46,58)
         local edit=CreateFrame("EditBox",nil,scroll); edit:SetMultiLine(true); edit:SetFontObject(ChatFontNormal)
-        edit:SetWidth(670); edit:SetAutoFocus(false); edit:SetScript("OnEscapePressed",function() f:Hide() end)
+        edit:SetWidth(670); edit:SetAutoFocus(false); edit:SetScript("OnEscapePressed",function() A.Runtime.Hide(f) end)
         scroll:SetScrollChild(edit); f.edit=edit; A.damageExport=f
     end
-    local f=A.damageExport; f.edit:SetText(A.DamageDiagnosticText()); f:Show(); f.edit:SetFocus(); f.edit:HighlightText()
+    local f=A.damageExport
+    if not A.Runtime.Show(f) then return end
+    f.edit:SetText(A.DamageDiagnosticText()); f.edit:SetFocus(); f.edit:HighlightText()
 end
 function A.DamageCommand(input)
     local cmd,arg=input:match("^%s*(%S*)%s*(.-)%s*$"); cmd=cmd:lower()

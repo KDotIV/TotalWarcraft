@@ -10,9 +10,9 @@ Eligible outdoor PvP combat shares a report with your faction.
 Read field reports to view locations or rally a warband there.
 Set a report key in Keybindings for manual observations.
 
-Only one TotalWarcraft window opens at a time. Back restores the
-previous window; drag its header to move it. Show on map
-closes the dialog and selects the report or rally's zone.
+World activity pauses in dungeons, raid instances, arenas and
+battlegrounds. It resumes outdoors, even in a raid group.
+Use /tw export for the session log while paused.
 
 Use the topic buttons above or Previous / Next below.
 /tw opens the board. /wb remains an alias. /tw help: guide.]]},
@@ -172,5 +172,5 @@ function A.ShowHelp(page)
     f.status:SetText("Version: "..A.release.."\nScope: "..(A.scopeRuleset or "unavailable").." / region "..tostring(A.scopeRegion)
         .."\nReport channel: "..A.ReportChannelStatus().."\nWarband messaging: "..tostring(A.warbands.ready)
         .."\nAuto reports: "..(A.db.autoReports and "on" or "off").."\nMinimap pins: "..A.MinimapReportStatus())
-    f:Show()
+    A.Runtime.Show(f)
 end

@@ -5,6 +5,7 @@ local verbs = {status=true, ["test-on"]=true, ["test-off"]=true, ["presence-on"]
     ["warband-five"]=true,["warband-watch"]=true,["warband-join"]=true,["warband-leave"]=true}
 local controller, lastSent, lastReceived, sequence = nil, nil, nil, 0
 local pending, seen = {}, {}
+function A.CancelPendingControls() pending={} end
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function read(fn, ...)
     if type(fn) ~= "function" then return end
@@ -41,8 +42,7 @@ local function matches(expected, actual)
 end
 local function send(packet, target)
     if #packet > 255 then return false end
-    local result = read(C_ChatInfo and C_ChatInfo.SendAddonMessage, PREFIX, packet, "WHISPER", target)
-    return result == true or result == (Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0)
+    return A.Outbound.Send(PREFIX,packet,"WHISPER",target)
 end
 local function reply(target, nonce, ok, message)
     -- No payload text can introduce delimiters or WoW markup into a reply.
@@ -82,6 +82,8 @@ local function execute(verb,sender)
     return true,status()
 end
 function A.OnControlMessage(prefix, packet, route, sender)
+    if secret(prefix) or prefix~=PREFIX or A.Runtime.Paused() then return end
+    if not secret(prefix) and prefix==PREFIX then A.LayerRx(prefix,packet,route,sender) end
     if secret(prefix) or secret(packet) or secret(route) or secret(sender) then return end
     if prefix ~= PREFIX or route ~= "WHISPER" or not A.controlReady or not name(sender)
         or type(packet) ~= "string" or #packet > 255 then return end

@@ -31,8 +31,8 @@ function A.RefreshScope()
         if A.ClearScouting then A.ClearScouting() end
         if A.ClearPresence then A.ClearPresence() end
         if A.ResetWarbandScope then A.ResetWarbandScope() end
-        if A.toast then A.toast:Hide() end
-        if A.details then A.details:Hide() end
+        if A.toast then A.Runtime.DismissToast() end
+        if A.details then A.Runtime.Hide(A.details) end
         if A.Changed then A.Changed() end
     end
     return ruleset ~= nil

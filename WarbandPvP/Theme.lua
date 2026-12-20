@@ -25,7 +25,7 @@ function A.Surface(name,width,height,title)
     f:SetSize(width,height); f:SetPoint("CENTER")
     local close=CreateFrame("Button",nil,f,"UIPanelCloseButton"); close:SetPoint("TOPRIGHT",-5,-5)
     -- This is our own frame, not a Blizzard UIPanel. Avoid HideUIPanel in combat.
-    close:SetScript("OnClick",A.UIAction("close "..name,function() f:Hide() end)); f.ctaClose=close
+    close:SetScript("OnClick",A.UIAction("close "..name,function() A.Runtime.Hide(f) end)); f.ctaClose=close
     f.ctaName=name
     f.heading=A.Label(f,30,-138,width-60,title,"GameFontNormalLarge")
     table.insert(UISpecialFrames,name); A.RegisterWindow(f); f:Hide()

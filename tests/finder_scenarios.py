@@ -187,8 +187,19 @@ assert(calls==0 and creates==0 and updates==0 and removes==0 and searches==0 and
 A.OnFinderDiscovery({'1','D'},'Unrelated Player','unrelated-player'); assert(calls==0)
 A.warbands.invites['random-player']={name='Random Player',consented=true,slot=1,untilAt=CLOCK+30}
 assert(not A.InviteWarbandMember('Random Player')); assert(#invited==0)
+InCombatLockdown=function() return true end
+A.ShowFinder()
+assert(not A.finder.panel and not A.FinderSearch() and calls==0)
 InCombatLockdown=function() return false end
+LFGParentFrame={IsVisible=function() return true end}
+assert(not A.FinderSearch() and calls==0)
+LFGParentFrame=nil
 assert(A.FinderSearch()); assert(searches==1 and not A.warbands.join and not A.warbands.member)
+local before=calls
+DaylightUILfg={IsVisible=function() return true end}
+finderEvent('LFG_LIST_SEARCH_RESULTS_RECEIVED')
+assert(calls==before and not A.finder.search and not next(A.finder.pending))
+DaylightUILfg=nil
 -- Passive attribution observes other workflows without blocking/redirecting them.
 function hooksecurefunc(t,key,after)
  local original=t[key]; t[key]=function(...) local result=original(...); after(...); return result end
@@ -199,7 +210,27 @@ assert(A.SessionLogText():find('origin unverified',1,true))
 ''')
     net=Network(); host=net.add('Host One'); peer=net.add('Peer Two')
     for lua in (host,peer): install(lua)
-    host.execute("assert(A.StartWarband('Consent patrol')); finishListing(); InCombatLockdown=function() return true end")
+    host.execute("""
+local before=C_LFGList
+DaylightUILfg={IsVisible=function() return true end}
+assert(A.StartWarband('Consent patrol') and creates==0)
+DaylightUILfg=nil
+A.FinderSync()
+assert(creates==1)
+finishListing()
+local saved=A.finder.status
+InCombatLockdown=function() return true end
+local reads=0
+C_LFGList=setmetatable({},{__index=function() reads=reads+1 end})
+A.FinderSync()
+finderEvent('LFG_LIST_ACTIVE_ENTRY_UPDATE',false)
+assert(reads==0 and A.finder.owned)
+C_LFGList=before
+InCombatLockdown=function() return false end
+A.FinderSync()
+assert(A.finder.status==saved and creates==1 and removes==0)
+InCombatLockdown=function() return true end
+""")
     peer.execute('A.SetWarbandsEnabled(true)'); net.advance(17)
     peer.execute('assert(A.JoinWarband(A.WarbandList()[1].id))'); net.advance(4)
     host.execute(r'''

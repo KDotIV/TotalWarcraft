@@ -68,6 +68,7 @@ function A.Snapshot(simulate)
 end
 
 function A.Report(source,combatLocation)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
 --@dev
     if A.DamageDiagnosticActive and A.DamageDiagnosticActive() then return false,"Damage capture is local only; /tw damage stop before reporting." end
 --@enddev

@@ -1,5 +1,7 @@
 local name, A = ...
-A.release = A.release or "0.7.13-dev"
+--@dev
+A.release = A.release or "0.7.14-dev"
+--@enddev
 function A.Print(message) print("|cffedbf69TotalWarcraft:|r " .. message) end
 
 function A.Changed()
@@ -35,6 +37,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("GAME_RULES_CHANGED")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event, addon)
     if event == "ADDON_LOADED" and addon == name then
         if type(WarbandPvPDB) ~= "table" then WarbandPvPDB = {} end
@@ -88,6 +91,14 @@ events:SetScript("OnEvent", function(_, event, addon)
         SlashCmdList.WARBANDPVP = function(command)
             local input = command:match("^%s*(.-)%s*$")
             command = input:lower()
+            if A.Runtime.Paused() and command~="export" then
+            --@dev
+                local allowed=command=="perf" or command=="layer export last" or command=="layer export"
+                    or command=="layer stop" or command=="damage export" or command=="damage stop"
+                if not allowed then A.Print(A.Runtime.pauseMessage); return end
+            --@enddev
+            --@release     A.Print(A.Runtime.pauseMessage); return
+            end
             A.Trace("COMMAND",A.LogValue(command:match("^(%S+)") or "home",32))
             if command == "report" then A.RunReport()
             elseif command == "auto on" then A.SetAutoReportsEnabled(true)
@@ -114,6 +125,9 @@ events:SetScript("OnEvent", function(_, event, addon)
             elseif command == "" then A.ToggleHome()
             else A.Print("Unknown command. Open /tw for all features and shortcuts.") end
         end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        A.Runtime.Resume()
+        A.ResumeMap()
     elseif event == "GAME_RULES_CHANGED" then
         if A.db and A.RefreshScope then A.RefreshScope() end
     elseif event == "PLAYER_LOGIN" or (event == "ADDON_LOADED" and (addon == "Blizzard_WorldMap" or addon == "OpenMap")) then

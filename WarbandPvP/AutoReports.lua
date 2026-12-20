@@ -88,7 +88,7 @@ function A.ReportBlockedByDuel()
     return false
 end
 local function allowed()
-    return not A.ReportBlockedByDuel() and P.Read(IsInInstance)==false
+    return not A.ReportBlockedByDuel() and A.Runtime.Outdoors()
         and P.Read(UnitIsPVPFreeForAll,"player")==false and P.Read(UnitIsPVPSanctuary,"player")==false
 end
 local function location()
@@ -300,6 +300,7 @@ function A.UpdateAutoReports()
         cancel(); R.baseline=nil; R.awaitPeace=true; return
     end
 --@enddev
+    if A.Runtime.Paused() then cancel(); R.baseline=nil; R.awaitPeace=true; return end
     local combat=P.Read(UnitAffectingCombat,"player")
     if combat~=true and combat~=false then cancel(); R.baseline=nil; R.awaitPeace=true; return end
     if not A.db.autoReports then cancel(); R.baseline=nil; R.awaitPeace=true; return end
@@ -379,6 +380,7 @@ function A.InitAutoReports()
         end
     end
     f:SetScript("OnEvent",function(_,event,...)
+        if A.Runtime.paused then return end
         -- Damage traffic has its own budget. Floods cannot starve combat-end,
         -- transfer, disable or duel handling on the lifecycle event path.
         if event=="UNIT_COMBAT" then wound(...); return end

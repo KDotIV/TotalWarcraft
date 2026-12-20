@@ -7,7 +7,9 @@ function A.SetTestMode(enabled)
     if not A.testMode then
         for id, r in pairs(A.records) do if r.test then A.records[id] = nil end end
         for _, f in ipairs({A.toast or false, A.details or false}) do
-            if f and f.record and f.record.test then f:Hide() end
+            if f and f.record and f.record.test then
+                if f==A.toast then A.Runtime.DismissToast() else A.Runtime.Hide(f) end
+            end
         end
     end
     A.Changed()
@@ -28,11 +30,12 @@ function A.Demo()
             reporter = "Preview organizer", opposition = "Example guild", note = "Sample data only.",
             demo = true, estimated = true, cityAllowed = true})
     end
-    A.BuildUI(); A.panel:Show()
+    A.BuildUI(); A.Runtime.Show(A.panel)
 end
 
 function A.DevelopmentCommand(command,input)
-    if command=="damage" then A.DamageCommand("")
+    if command=="perf" then A.Runtime.PrintStats()
+    elseif command=="damage" then A.DamageCommand("")
     elseif command:match("^damage ") then A.DamageCommand(input:sub(8))
     elseif command:match("^simulate") then A.WarbandCommand("simulate "..(input:match("^%S+%s*(.*)$") or ""))
     elseif command == "control" then A.ControlCommand("")

@@ -27,7 +27,7 @@ end
 
 function A.ClearReports()
     A.records={}
-    if A.toast then A.toast:Hide() end
+    if A.toast then A.Runtime.DismissToast() end
     if A.details then A.InvalidateWindow(A.details); A.details.record=nil end
     A.Trace("CLEAR","local report board cleared"); A.Changed()
 end
@@ -38,14 +38,14 @@ function A.ShowHome()
         label(f,30,-164,520,"FIELD COMMAND  /  Reports, rallies and troop movement","GameFontNormal")
         f.status=label(f,30,-194,520,""); f.status:SetHeight(50)
         button(f,"Create Warband",30,-258,248,A.ShowWarbands)
-        button(f,"Read field reports",302,-258,248,function() A.BuildUI(); A.panel:Show() end)
+        button(f,"Read field reports",302,-258,248,function() A.BuildUI(); A.Runtime.Show(A.panel) end)
         button(f,"Group locations",30,-310,248,A.ShowPresence)
         button(f,"Session journal / Export",302,-310,248,A.ShowExport)
         button(f,"Keybindings",30,-362,248,A.ShowBindings)
         button(f,"Help",302,-362,248,A.ShowHelp)
         f.mute=button(f,"",30,-414,248,function()
             A.db.muted=not A.db.muted
-            if A.db.muted and A.toast then A.toast:Hide() end
+            if A.db.muted and A.toast then A.Runtime.DismissToast() end
             A.RefreshHome()
         end)
         f.auto=button(f,"",302,-414,248,function() A.SetAutoReportsEnabled(not A.db.autoReports) end)
@@ -55,9 +55,10 @@ function A.ShowHome()
         label(f,30,-600,520,"Report: crossed crimson swords   Warband: gold axe and sword\nGroup leader: numbered gold marker   Presence: jade cross")
         f:HookScript("OnShow",A.RefreshHome)
     end
-    A.home:Show(); A.RefreshHome()
+    A.Runtime.Show(A.home); A.RefreshHome()
 end
 function A.ToggleHome()
+    if A.Runtime.Paused() then A.Print(A.Runtime.pauseMessage); return end
     if A.home and A.home:IsShown() then A.CloseWindows() else A.ShowHome() end
 end
 function A.RefreshHome()
@@ -128,7 +129,7 @@ function A.ShowPresence()
         button(f,"Next",440,-620,110,function() A.presencePage=(A.presencePage or 1)+1; A.RefreshPresenceUI() end)
         f:HookScript("OnShow",A.RefreshPresenceUI)
     end
-    A.presencePanel:Show(); A.RefreshPresenceUI()
+    A.Runtime.Show(A.presencePanel); A.RefreshPresenceUI()
 end
 function A.RefreshPresenceUI()
     local f=A.presencePanel; if not f or not f:IsShown() then return end
@@ -144,7 +145,7 @@ function A.RefreshPresenceUI()
 end
 local actions={{"Command board","WARBANDPVP_OPEN"},{"Report PvP here","WARBANDPVP_REPORT"},{"Warbands","WARBANDPVP_WARBANDS"},{"Session export","WARBANDPVP_EXPORT"}}
 function A.AssignBinding(action,key)
-    if InCombatLockdown() then return false,"Change bindings after combat." end
+    if A.Runtime.Locked() then return false,"Change bindings after combat." end
     if type(SetBinding)~="function" or type(SaveBindings)~="function" or type(GetBindingAction)~="function" then return false,"Use the game's Key Bindings menu." end
     key=(key or ""):upper():gsub("%s","")
     if #key>40 then return false,"Key combination too long." end
@@ -171,5 +172,5 @@ function A.ShowBindings()
             button(f,"Clear",434,y-26,110,function() local ok,msg=A.AssignBinding(action,""); if ok then edit:SetText("") end; A.Print(msg) end)
         end
     end
-    A.bindingPanel:Show()
+    A.Runtime.Show(A.bindingPanel)
 end

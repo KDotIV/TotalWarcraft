@@ -239,33 +239,49 @@ function A.MapPosition(r, hostMap)
 end
 
 local Provider = CreateFromMixins(MapCanvasDataProviderMixin)
+-- Blizzard and other providers can call us directly when the canvas changes.
+-- During lockdown, leave its frame pool alone and rebuild from current data once.
+local pendingMap
+local function deferMap()
+    if not A.Runtime.Locked() then return false end
+    if not pendingMap then A.Trace("UI_DEFER","world map pins waiting for combat to end") end
+    pendingMap=true
+    return true
+end
 function Provider:RemoveAllData()
-    self:GetMap():RemoveAllPinsByTemplate(TEMPLATE)
-    self:GetMap():RemoveAllPinsByTemplate(PRESENCE_TEMPLATE)
-    self:GetMap():RemoveAllPinsByTemplate(WARBAND_TEMPLATE)
-    self:GetMap():RemoveAllPinsByTemplate(GROUP_TEMPLATE)
+    local map=self:GetMap()
+    if not map or deferMap() then return end
+    map:RemoveAllPinsByTemplate(TEMPLATE)
+    map:RemoveAllPinsByTemplate(PRESENCE_TEMPLATE)
+    map:RemoveAllPinsByTemplate(WARBAND_TEMPLATE)
+    map:RemoveAllPinsByTemplate(GROUP_TEMPLATE)
 end
 function Provider:RefreshAllData()
+    if deferMap() then return end
+    pendingMap=nil
     self:RemoveAllData()
+    if A.Runtime.Paused() then return end
     local map = self:GetMap()
-    if not map:IsShown() then return end
+    if not map or apiCall(map.IsShown,map)~=true then return end
+    local mapID=apiCall(map.GetMapID,map)
+    if not finite(mapID) then return end
     for _, activity in ipairs(A.ReportClusters()) do
         local r=activity.record
-        local x, y = A.MapPosition(r, map:GetMapID())
+        local x, y = A.MapPosition(r, mapID)
         if x and y then map:AcquirePin(TEMPLATE, activity, x, y) end
     end
     for _, p in ipairs(A.PresenceList and A.PresenceList() or {}) do
-        local x, y = A.MapPosition(p, map:GetMapID())
+        local x, y = A.MapPosition(p, mapID)
         if x and y then map:AcquirePin(PRESENCE_TEMPLATE, p, x, y) end
     end
     for _,r in ipairs(A.WarbandList and A.WarbandList() or {}) do
-        local x,y=A.MapPosition(r,map:GetMapID())
+        local x,y=A.MapPosition(r,mapID)
         if x and y then map:AcquirePin(WARBAND_TEMPLATE,r,x,y) end
         local w=A.warbands
         if (w.host and w.host.id==r.id) or (w.member and w.member.id==r.id) then
             for _,g in pairs(r.groups or {}) do
                 if g.expiresAt>GetServerTime() then
-                    local gx,gy=A.MapPosition(g,map:GetMapID())
+                    local gx,gy=A.MapPosition(g,mapID)
                     if gx and gy then map:AcquirePin(GROUP_TEMPLATE,{warband=r,group=g},gx,gy) end
                 end
             end
@@ -290,7 +306,12 @@ function A.CurrentLocation()
 end
 
 function A.OpenMap(r)
-    if A.WB.Read(InCombatLockdown)~=false then A.Trace("UI_DEFER","world map requires leaving combat"); A.Print("Open the map after combat to select this location."); return end
+    if A.Runtime.Paused() then return end
+    if A.Runtime.Locked() then A.Trace("UI_DEFER","world map requires leaving combat"); A.Print("Open the map after combat to select this location."); return end
+    if InputUtil and apiCall(InputUtil.IsGamepadUIEnabled)==true then
+        A.Print("Open the world map with your controller and select "..A.LocationText(r)..".")
+        return
+    end
     A.Trace("MAP_OPEN","requested map="..A.LogValue(r and r.mapID,16))
     if not WorldMapFrame and C_AddOns and C_AddOns.LoadAddOn then C_AddOns.LoadAddOn("Blizzard_WorldMap") end
     if not WorldMapFrame or not WorldMapFrame.SetMapID then A.Print("World map unavailable."); return end
@@ -304,6 +325,7 @@ function A.RefreshMap()
 end
 
 function A.AttachMap()
+    if deferMap() then return end
     local api = OpenMapAPI
     if not A.openMapCallbacks and api and api.major == 1 and type(api.RegisterCallback) == "function" then
         local function refresh() A.RefreshMap() end
@@ -318,6 +340,13 @@ function A.AttachMap()
     WorldMapFrame:AddDataProvider(A.mapProvider)
     A.mapAttached = true
     A.RefreshMap()
+end
+function A.ResumeMap()
+    if not pendingMap then return end
+    pendingMap=nil
+    local attached=A.mapAttached
+    A.AttachMap()
+    if attached then A.RefreshMap() end
 end
 
 --@dev
@@ -352,7 +381,7 @@ function A.PinCheck()
         hint:SetPoint("BOTTOM",0,10); hint:SetText("/tw pincheck to close")
         A.RegisterWindow(f); f:Hide(); A.pinCheck = f
     end
-    A.pinCheck:SetShown(not A.pinCheck:IsShown())
+    if A.pinCheck:IsShown() then A.Runtime.Hide(A.pinCheck) else A.Runtime.Show(A.pinCheck) end
 end
 
 --@enddev

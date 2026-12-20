@@ -76,6 +76,7 @@ end
 
 function A.Receive(r, localSubmission)
     if not A.db then return false, "Not initialized" end
+    if A.Runtime and A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
 --@dev
     if type(r) == "table" and r.test == true and not A.testMode then return false, "Test mode disabled" end
 --@enddev

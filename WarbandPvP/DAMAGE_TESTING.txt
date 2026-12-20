@@ -1,5 +1,5 @@
-TOTALWARCRAFT 0.7.5-dev - DAMAGE CHECK v1
-Development only. Added after the 0.7.5 release; not included in public packages.
+TOTALWARCRAFT DEVELOPER BUILD - DAMAGE CHECK v1
+For layer and addon message testing use LAYER_TESTING.txt instead.
 
 PURPOSE
 Test whether Forever's post-combat damage meter exposes attributable player

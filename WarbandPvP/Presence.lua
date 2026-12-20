@@ -32,7 +32,7 @@ local function fullName(name, realm)
     return name:gsub("%s", "")
 end
 local function route()
-    if read(IsInInstance) ~= false then return end
+    if not A.Runtime.Outdoors() then return end
     local home = Enum and Enum.PartyCategory and Enum.PartyCategory.Home or 1
     if read(IsInRaid, home) == true then return "RAID" end
     if read(IsInGroup, home) == true then return "PARTY" end
@@ -106,6 +106,7 @@ local function bitValue(fn)
     return v == true and "1" or v == false and "0" or "?"
 end
 function A.SendPresence()
+    if A.Runtime.Paused() then return end
     if not A.presenceEnabled or not A.presenceReady or not A.RefreshScope() then return end
     local active = route()
     if not active then return end
@@ -123,9 +124,8 @@ function A.SendPresence()
         faction == "Horde" and "H" or "A", A.scopeRuleset, tostring(A.scopeRegion),
         bitValue(UnitIsPVP), bitValue(UnitAffectingCombat)}, "\t")
     if #packet > 255 then return end
-    local result = read(C_ChatInfo and C_ChatInfo.SendAddonMessage, PREFIX, packet, active)
-    local success = Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.Success or 0
-    A.presenceSendStatus = (result == success or result == true) and "accepted (delivery unconfirmed)" or "rejected/unavailable"
+    local accepted = A.Outbound.Send(PREFIX,packet,active)
+    A.presenceSendStatus = accepted and "accepted (delivery unconfirmed)" or "rejected/unavailable"
     if A.Trace then A.Trace("PRESENCE_SEND", "route=" .. active .. " result=" .. A.presenceSendStatus) end
 end
 local function rejected(reason, sender)
@@ -141,8 +141,12 @@ local function integer(s, lo, hi)
     if number(n, lo, hi) then return n end
 end
 function A.OnPresenceMessage(prefix, packet, channel, sender)
-    if secret(prefix) or secret(packet) or secret(channel) or secret(sender) then return end
-    if not A.presenceEnabled or prefix ~= PREFIX or type(packet) ~= "string" or #packet > 255
+    if secret(prefix) or prefix~=PREFIX or A.Runtime.Paused() then return end
+--@dev
+    A.LayerRx(prefix,packet,channel,sender)
+--@enddev
+    if secret(packet) or secret(channel) or secret(sender) then return end
+    if not A.presenceEnabled or type(packet) ~= "string" or #packet > 255
         or (channel ~= "PARTY" and channel ~= "RAID") or channel ~= route() then return end
     local id = fullName(sender)
     local member = id and aliases[id]
@@ -203,12 +207,14 @@ function A.PrintPresenceStatus()
     A.Print("Presence is not PvP participation. Layer unknown. Last send: " .. (A.presenceSendStatus or "none"))
 end
 function A.PresenceTick()
+    if A.Runtime.Paused() then return end
     A.RefreshPresenceRoster()
     A.PresenceList()
     A.SendPresence()
     changed()
 end
 function A.SetPresenceEnabled(enabled)
+    if A.Runtime.Paused() then return false,A.Runtime.pauseMessage end
     A.presenceEnabled = enabled == true and A.presenceReady == true
     if A.presenceTimer then A.presenceTimer:Cancel(); A.presenceTimer = nil end
     A.ClearPresence()
@@ -235,6 +241,7 @@ function A.InitPresence()
     f:SetScript("OnEvent", function(_, event, ...)
         if event == "CHAT_MSG_ADDON" then A.OnPresenceMessage(...)
         elseif A.presenceEnabled then
+            if A.Runtime.Paused() then return end
             if event == "PLAYER_ENTERING_WORLD" then A.ClearPresence() end
             A.RefreshPresenceRoster(); changed()
         end

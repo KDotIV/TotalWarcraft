@@ -24,8 +24,11 @@ function A.CountText(r)
 end
 function A.ShowDetails(r)
     if not r or r.expiresAt <= GetServerTime() or not A.records[r.id] then return end
-    if A.WB.Read(InCombatLockdown) ~= false then
+    if A.Runtime.Paused() then return end
+    if A.Runtime.Locked() then
         A.pendingDetails = r.id
+        A.pendingRequest = {}
+        A.Runtime.deferred=A.Runtime.deferred+1
         A.Trace("UI_DEFER","report details until combat ends id="..r.id)
         A.Print("Report details will open after combat.")
         return
@@ -58,15 +61,17 @@ function A.ShowDetails(r)
 --@enddev
     lines[#lines+1]="Expires in "..(r.expiresAt-GetServerTime()).."s"
     f.body:SetText(table.concat(lines,"\n")); f.scout:SetShown(scout~="")
-    f:Show()
+    A.Runtime.Show(f)
 end
 function A.RefreshReportSurfaces()
     local now = GetServerTime()
     for _, f in ipairs({A.toast or false, A.details or false}) do
         if f and f.record then
             local r = A.records[f.record.id]
-            if not r or r.expiresAt <= now then f.record=nil; if f.ctaWindow then A.InvalidateWindow(f) else f:Hide() end
-            elseif f == A.details and f:IsShown() and A.WB.Read(InCombatLockdown)==false then A.ShowDetails(r) end
+            if not r or r.expiresAt <= now then
+                if f==A.toast then A.Runtime.DismissToast()
+                else f.record=nil; A.InvalidateWindow(f) end
+            elseif f==A.details and f:IsShown() and not A.Runtime.Locked() then A.ShowDetails(r) end
         end
     end
     -- A report hovered from a list row may outlive its row unless explicitly cleared.
@@ -91,9 +96,15 @@ function A.ShowToast(r)
         f.hint=label(f,12,-53,275)
         f:SetScript("OnClick",A.UIAction("report notification",function(self,button)
             A.Trace("ALERT_CLICK","button="..A.LogValue(button,24).." id="..(self.record and self.record.id or "none"))
-            self:Hide()
-            if button == "LeftButton" and self.record then A.ShowDetails(self.record) end
+            local r=self.record
+            A.Runtime.DismissToast()
+            if button=="LeftButton" and r then A.ShowDetails(r) end
         end))
+    end
+    if A.Runtime.Paused() or A.Runtime.Protected(A.toast) then
+        A.Runtime.cancelled=A.Runtime.cancelled+1
+        A.Trace("ALERT_SKIP","protected notification or paused instance")
+        return false
     end
     local f=A.toast; f.record=r
     f.title:SetText(A.DisplayTitle(r))
@@ -101,7 +112,7 @@ function A.ShowToast(r)
     local count=A.CountText(r)
     f.hint:SetText((count~="" and count.."\n" or "").."Click: details   Right-click: dismiss")
     if A.toastTimer then A.toastTimer:Cancel() end
-    f:Show(); A.toastTimer=C_Timer.NewTimer(10,function() f:Hide(); A.toastTimer=nil end)
+    A.Runtime.StartToast(f)
     A.Trace("ALERT_SHOW","id="..r.id)
     return true
 end
@@ -110,14 +121,17 @@ function A.InitNotifications()
     local frame=CreateFrame("Frame")
     frame:RegisterEvent("PLAYER_REGEN_ENABLED"); frame:RegisterEvent("PLAYER_ENTERING_WORLD")
     frame:SetScript("OnEvent",function(_,event)
-        if event=="PLAYER_ENTERING_WORLD" then A.pendingDetails=nil; return end
+        if event=="PLAYER_ENTERING_WORLD" then A.pendingDetails=nil; A.pendingRequest=nil; return end
         if not A.pendingDetails then return end
+        local request=A.pendingRequest
         C_Timer.After(0,function()
-            if A.WB.Read(InCombatLockdown)~=false then return end
+            if A.Runtime.Locked() or request~=A.pendingRequest or A.Runtime.Paused() then return end
+            A.pendingRequest=nil
             local id=A.pendingDetails; A.pendingDetails=nil
             if not id then return end
             local r=A.records[id]
             if not r or r.expiresAt<=GetServerTime() or A.ActiveWindow() then
+                A.Runtime.cancelled=A.Runtime.cancelled+1
                 A.Trace("UI_DEFER_CANCEL","report expired, removed or another window opened id="..id); return
             end
             A.UIAction("deferred report details",function() A.ShowDetails(r) end)()
